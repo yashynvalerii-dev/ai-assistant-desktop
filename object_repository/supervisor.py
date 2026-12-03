@@ -1,5 +1,6 @@
 """Own-worker timeout/interrupt cleanup. Never touches the target application's process."""
 import os
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -38,11 +39,14 @@ def run_capture(expected_exe, context, hwnd=None, timeout=12, popen=subprocess.P
     env.pop('PYTHONPATH', None)
     env.pop('PYTHONHOME', None)
     process = popen(command, cwd=Path(__file__).resolve().parents[1], env=env,
-                    stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                    stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                     creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
     try:
-        raw, _ = process.communicate(timeout=timeout)
+        raw, diagnostic = process.communicate(timeout=timeout)
         if process.returncode != 0:
+            match = re.fullmatch(rb'CAPTURE_FAILED:([A-Z_]{1,64}):([a-z_0-9]{1,24}):([0-2])\r?\n', diagnostic[:256])
+            if match:
+                fail('CAPTURE_FAILED_' + '_'.join(s.decode('ascii').upper() for s in match.groups()))
             fail('CAPTURE_FAILED')
         if len(raw) > MAX_TOTAL:
             fail('CAPTURE_BYTE_LIMIT')

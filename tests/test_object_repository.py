@@ -253,6 +253,19 @@ class ScannerTests(unittest.TestCase):
 
 
 class CLITests(unittest.TestCase):
+    def test_worker_diagnostic_exposes_only_fixed_code_stage_and_count(self):
+        for diagnostic, expected in (
+                (b'CAPTURE_FAILED:EXECUTABLE_MISMATCH:binding:0\n', 'CAPTURE_FAILED_EXECUTABLE_MISMATCH_BINDING_0'),
+                (b'private path or window title', 'CAPTURE_FAILED')):
+            process = Mock()
+            process.communicate.return_value = (b'', diagnostic)
+            process.returncode = 2
+            process.poll.return_value = 2
+            with patch.object(supervisor.sys, 'version_info', (3, 14, 10)), patch.object(supervisor, 'stop_owned'):
+                with self.assertRaises(ValueError) as error:
+                    supervisor.run_capture(Path('synthetic.exe'), 'main', popen=Mock(return_value=process))
+            self.assertEqual(str(error.exception), expected)
+
     def test_missing_gui_approval_never_loads_backend(self):
         with patch('object_repository.supervisor.run_capture') as run, contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
             main(['capture', '--foreground', '--expected-exe', 'synthetic.exe', '--out', 'unused'])

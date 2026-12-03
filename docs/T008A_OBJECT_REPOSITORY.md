@@ -1,6 +1,6 @@
 # T-008A — Object Repository: сбор, Builder и экспорт
 
-2026-12-03. Реализация для review по решению [Issue #13](https://github.com/yashynvalerii-dev/ai-assistant-desktop/issues/13#issuecomment-7393868109). Новое живое исследование Notepad **не выполнялось**. Учебник создаёт ChatGPT после получения реального паспорта; import/Validator/Runner относятся к T-008B.
+2026-12-03. Реализация для review по решению [Issue #13](https://github.com/yashynvalerii-dev/ai-assistant-desktop/issues/13#issuecomment-7393868109). После отдельного разрешения выполнен первый ограниченный сбор Notepad; фактические результаты и ограничения — [T008A_WINDOWS_ACCEPTANCE.md](T008A_WINDOWS_ACCEPTANCE.md). Учебник создаёт ChatGPT после получения реального паспорта; import/Validator/Runner относятся к T-008B.
 
 ## Что переиспользовано
 
@@ -34,7 +34,7 @@ Author passport schemaVersion=`0.2` расширяет catalog/pages/струк�
 
 ## Команды будущего ограниченного исследования
 
-Выполнять из корня worktree T-008A. Соседний `T-004/.venv` — уже установленная среда; путь не является требованием для будущей поставки. **Capture ниже ещё не запускался и требует отдельного разрешения владельца.**
+Выполнять из корня worktree T-008A. Соседний `T-004/.venv` — уже установленная среда; путь не является требованием для будущей поставки. Capture ниже требует отдельного разрешения владельца на конкретное окно/проход; уже выполненный ограниченный запуск описан отдельно. Не повторять его автоматически.
 
 1. Владелец вручную открывает штатный Notepad с новым пустым несохранённым документом. Не использовать окно с личным документом. Проверить, что это обычный `System32/notepad.exe`; при executable mismatch остановиться и диагностировать, не ослаблять проверку.
 2. Запустить команду и в течение пяти секунд вручную активировать это окно. Не менять окно/фокус до завершения двух снимков. Не требуется писать текст, открывать меню или читать буфер обмена.
@@ -66,10 +66,12 @@ python -B -m unittest discover -s tests -q
 python -B -m object_repository --help
 ```
 
-Тесты только синтетические и собственный спящий process: parser/ZIP limits, private-branch filtering, exact upstream keys/provenance, repeated keys/ambiguity/coverage, hash tampering, scope/identity/focus/deadline, no action/text methods, refusal without approval, CLI pipeline и own-worker timeout. Реального паспорта Notepad и GUI-приёмки T-008A ещё нет.
+Тесты только синтетические и собственный спящий process: parser/ZIP limits, private-branch filtering, exact upstream keys/provenance, repeated keys/ambiguity/coverage, hash tampering, scope/identity/focus/deadline, no action/text methods, refusal without approval, CLI pipeline и own-worker timeout. Первый реальный структурный паспорт Notepad получен; это не проверка действий/обучения. Результаты — в отдельном отчёте приёмки.
 
-Итог: Python 3.12 — 133 теста, 132 успешно, один worker-only integration пропущен; существующая Python 3.14.10 — 18/18 тестов T-008A успешно, включая реальное завершение собственного спящего процесса без UIA/GUI. Регрессия 115 тестов T-006 сохранена. `--help` обоих CLI проверен без backend import/живого сканирования.
+Итог: Python 3.12 — 134 теста, 133 успешно, один worker-only integration пропущен; существующая Python 3.14.10 — 19/19 тестов T-008A успешно, включая реальное завершение собственного спящего процесса без UIA/GUI. Регрессия 115 тестов T-006 сохранена. `--help` обоих CLI проверен без backend import/живого сканирования.
 
 ## Разрешение следующего этапа
 
 Нужно отдельное согласие на приведённую capture-команду: два read-only снимка одного вручную выбранного пустого штатного Notepad, ограниченная UIA структура/availability, локальные файлы и ручной предпросмотр. Это не разрешение на ввод, clipboard, screenshots, связанные диалоги/файлы, запуск Resolve, установки или merge. Скрипт сам Notepad не запускает. Условия owner approval не заменяются CLI flags.
+
+Ошибки worker передаются только как safe code/stage/completed-count. Нативные сообщения/заголовки/пути не выводятся. Отказ свёрнутому или неактивному окну — ожидаемый guard, не повод автоматически активировать приложение.

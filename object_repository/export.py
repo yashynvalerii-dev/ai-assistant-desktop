@@ -139,11 +139,24 @@ def export_capture(capture, out, reviewed=False):
     for key, row in sorted(passport['catalog'].items()):
         ref.append(f"{key} | {row['type']} | {row['automationId'] or '(none)'} | {row['className']} | {row['repeatStable']} | "
                    + ', '.join(f"{name}={item['available']}" for name, item in row['patterns'].items()))
+    ambiguous = sum(not r['repeatStable'] or any(p['count'] != 1 for p in r['pages'].values())
+                    for r in passport['catalog'].values())
+    without_id = sum(not r['automationId'] for r in passport['catalog'].values())
     report = ('T-008A structural export; no lesson actions tested.\n'
+              f"Application: {capture['application']['id']}; fixed-file version: {capture['application']['version']} "
+              f"({capture['application']['versionSource']}); locale: {capture['application']['locale']} ({capture['application']['localeSource']}).\n"
               f'Samples: {len(sources)}; stable groups: {stable}; unstable groups: {coverage["unstableStructuralGroups"]}\n'
+              f"Observations per sample: {[passport['pages'][p]['observations'] for p in sources]}; "
+              f'ambiguous structural groups: {ambiguous}; groups without AutomationId: {without_id}.\n'
               f'Excluded private nodes: {excluded}; truncated: {coverage["truncated"]}\n'
               'Inspect passport/reference before manual transfer. Never transfer capture.json or REVIEW.txt.\n'
-              'Absence of AutomationId is not permission to guess. Runtime revalidation required.\n')
+              'No document text, control names/values, clipboard, screenshots, window handles or private paths included.\n'
+              'Absence of AutomationId is not permission to guess. Stable groups can still be ambiguous. Runtime revalidation required.\n'
+              'Pattern availability is observed only, all actionTested=false. SelectionPattern is not a test of TextRange selection.\n'
+              'candidateInteractive is the legacy Builder type allowlist, not a capability test (Document can expose Text/Value).\n'
+              'meaningVerified=false is preserved. No input, selection, Undo or clipboard action was executed.\n'
+              'File version comes from fixed VS_FIXEDFILEINFO; a localized version string may differ.\n'
+              'Only the captured context is covered; menus/dialogs were not opened. A course requires T-008B and separate action approval.\n')
     files = {'passport.json': dump(passport), 'ai_reference.md': ('\n'.join(ref) + '\n').encode('utf-8'), 'REPORT.txt': report.encode('utf-8')}
     manifest = {'schemaVersion': '0.2', 'passportSha256': hashlib.sha256(files['passport.json']).hexdigest(),
                 'files': {name: hashlib.sha256(raw).hexdigest() for name, raw in files.items()},

@@ -86,25 +86,31 @@ class Provider:
         return control.GetNextSiblingControl()
 
 
-def capture(expected_exe, hwnd=None, context='main'):
+def capture(expected_exe, hwnd=None, context='main', progress=lambda stage, completed: None):
     from . import VERSION
     from library_highlight.adapter import load_uia_backend_for_worker
     from .scan import collect
+    progress('binding', 0)
     binding = Binding(expected_exe, hwnd)
+    progress('uia', 0)
     uia = load_uia_backend_for_worker()  # Existing pinned MTA loader, no MCP server.
+    progress('root', 0)
     root = uia.ControlFromHandle(binding.hwnd)
     if root is None or root.NativeWindowHandle != binding.hwnd:
         fail('UIA_ROOT_MISMATCH')
     provider = Provider(uia, binding)
     provider.check_owner(root)
+    progress('metadata', 0)
     application = binding.metadata(root)
     samples, coverage = [], []
     for index in range(2):
         if index:
             time.sleep(.25)
+        progress(f'sample_{index + 1}', len(samples))
         data, info = collect(root, provider, binding.guard)
         samples.append(data)
         coverage.append(info)
+    progress('final_guard', len(samples))
     binding.guard()
     return {'schemaVersion': 'capture-1', 'application': application, 'context': label(context),
             'samples': samples, 'coverage': coverage,
