@@ -1,0 +1,13 @@
+# Recovery Manager and Codex escalation
+2026-12-03. Owner-approved architecture; not implemented. Additive to PRODUCT_AND_RELEASE_PLAN.md; does not interrupt T-006–T-008.
+
+## Recovery
+Capture a bounded read-only checkpoint of lesson-relevant state before each step. Include app/session/project identity locally, relevant UI state and observable project properties. Record coverage and unknowns. A checkpoint is not a full backup or proof of complete project equality.
+On request pause lesson input, compare fresh state to checkpoint. Prefer authored reset instructions, then allowlisted deterministic recovery rules with explicit preconditions. Guide the student one action at a time with text and verified target highlight. Recheck after each action. Never infer undo count solely from clip count; do not undo unrelated work. Stop on unknown state, unexpected changes, ambiguity, focus loss or exhausted bounded attempts. No automatic destructive recovery. Distinguish verified relevant-state match, self-reported and unknown.
+
+## Escalation
+If recovery is unsupported or fails, stop lesson safely and offer Help Codex. Prepare minimal local diagnostic package: lesson/step and version, checkpoint coverage, sanitized state differences, attempted recovery actions and results, app/adapter versions, relevant locator metadata and error codes. Exclude credentials, private paths, media, project names, raw screenshots by default. Student previews and explicitly approves transfer. No global input capture. No automatic external transmission or invocation assumed: MVP exports package and copies a Codex prompt; later investigate supported invocation mechanisms.
+Codex diagnoses locally, requests permission before changes, guides student or proposes repair, and reports what was verified. Resume only after fresh precondition validation and student confirmation. General fixes may be submitted as sanitized reviewed PRs; never upload student data or silently modify shared lessons. If Codex unavailable, preserve checkpoint and pause; offer manual safe exit. Do not promise full recovery of unobservable state.
+
+## Acceptance
+Synthetic tests: matching checkpoint, known reset, ambiguous state, unrelated edit, failed undo, repeated failure, Stop, focus loss, unavailable Codex, declined export, privacy filtering, resume validation. Live tests only with owner approval in disposable projects. Implementation scheduled after basic Runner acceptance; no new local task or installation authorized by this document.
