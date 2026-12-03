@@ -59,3 +59,4 @@
 - [Этапы и критерии приёмки](docs/ROADMAP.md)
 - [Решения](docs/DECISIONS.md)
 - [Безопасность](docs/SAFETY.md)
+- [Локальный учебный стенд T-002](docs/TKINTER_TRAINING_STAND.md) — stdlib-прототип; запуск GUI требует отдельного разрешения.
