@@ -1,0 +1,56 @@
+"""Own-worker timeout/interrupt cleanup. Never touches the target application's process."""
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+from .data import MAX_TOTAL, fail, loads
+from .export import validate_capture
+
+
+def stop_owned(process):
+    import psutil
+    try:
+        parent = psutil.Process(process.pid)
+        owned = parent.children(recursive=True) + [parent]
+    except psutil.NoSuchProcess:
+        return
+    for item in reversed(owned):
+        try:
+            item.kill()  # psutil checks PID reuse; only the explicitly owned tree.
+        except psutil.NoSuchProcess:
+            pass
+    _, alive = psutil.wait_procs(owned, timeout=2)
+    if alive:
+        fail('OWN_WORKER_CLEANUP_FAILED')
+
+
+def run_capture(expected_exe, context, hwnd=None, timeout=12, popen=subprocess.Popen):
+    if sys.version_info[:3] != (3, 14, 10):
+        fail('EXISTING_PYTHON_31410_REQUIRED')
+    command = [sys.executable, '-E', '-s', '-B', '-m', 'object_repository.worker',
+               '--approved-readonly', '--confirm-empty-document', '--expected-exe', str(expected_exe),
+               '--context', context]
+    if hwnd is not None:
+        command.extend(('--hwnd', str(hwnd)))
+    env = os.environ.copy()
+    env.update(ANONYMIZED_TELEMETRY='false', DO_NOT_TRACK='1', OTEL_SDK_DISABLED='true')
+    env.pop('PYTHONPATH', None)
+    env.pop('PYTHONHOME', None)
+    process = popen(command, cwd=Path(__file__).resolve().parents[1], env=env,
+                    stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                    creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+    try:
+        raw, _ = process.communicate(timeout=timeout)
+        if process.returncode != 0:
+            fail('CAPTURE_FAILED')
+        if len(raw) > MAX_TOTAL:
+            fail('CAPTURE_BYTE_LIMIT')
+        return validate_capture(loads(raw))
+    except BaseException:
+        stop_owned(process)
+        raise
+    finally:
+        if process.poll() is None:
+            stop_owned(process)
+        process.wait(timeout=2)
