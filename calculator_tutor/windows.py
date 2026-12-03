@@ -12,6 +12,8 @@ from calculator_pilot.core import Rect
 from .engine import Observation
 from .lesson import STEPS, normalize_state
 
+STANDARD_HEADERS = frozenset({'Standard', 'Обычный', 'Стандартный', 'Режим калькулятора Обычный'})
+
 
 @dataclass(frozen=True)
 class Ticket:
@@ -86,13 +88,35 @@ class WindowsTarget:
     def foreground(self):
         return self.hwnd is not None and self.gui.GetForegroundWindow() == self.hwnd
 
+    def request_focus(self):
+        """One activation request for our verified Calculator, never a fallback input."""
+        self.guard(require_focus=False)
+        try:
+            self.gui.SetForegroundWindow(self.hwnd)
+        except Exception:
+            return False  # Windows may deny it. All input still requires foreground.
+        return self.foreground()
+
     def guard(self, require_focus=True):
         if self.stop_event.is_set():
             raise ValueError('STOPPED')
-        if self.binding is None or self.native_state() != self.binding:
+        current = self.native_state()
+        if self.binding is None or type(current) is not tuple or len(current) != 3:
             raise ValueError('TARGET_CHANGED')
+        if current[0] != self.binding[0]:
+            raise ValueError('TARGET_IDENTITY_CHANGED')
+        if current[2] != self.binding[2]:
+            raise ValueError('TARGET_DPI_CHANGED')
+        if require_focus and current[1] != self.binding[1]:
+            raise ValueError('TARGET_GEOMETRY_CHANGED')
         if require_focus and not self.foreground():
             raise ValueError('FOREGROUND_CHANGED')
+
+    def refresh_geometry(self):
+        """Explicit Ready may repin layout, never a new HWND/process/DPI."""
+        self.guard(require_focus=False)
+        self.binding = self.native_state()
+        self.scan({'Header'} | {step.control_id for step in STEPS})
 
     def scan(self, required):
         self.guard(require_focus=False)
@@ -121,7 +145,7 @@ class WindowsTarget:
         if time.monotonic() > deadline or set(result) != wanted:
             raise ValueError('REQUIRED_CONTROL_UNAVAILABLE')
         header = result['Header']
-        if header.Name not in ('Standard', 'Обычный', 'Стандартный') or header.IsOffscreen:
+        if header.Name not in STANDARD_HEADERS or header.IsOffscreen:
             raise ValueError('STANDARD_MODE_REQUIRED')
         self.owner(header.ProcessId, button=True)
         for identifier, item in result.items():

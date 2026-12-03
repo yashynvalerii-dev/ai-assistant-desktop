@@ -199,7 +199,7 @@ class EngineTests(unittest.TestCase):
         self.engine.handle('practice')
         self.engine.handle('ready', True)
         self.engine.handle('next', True)
-        self.assertEqual(self.engine.journal.events[-1]['confidence'], 'self_reported')
+        self.assertEqual(self.engine.journal.events[-1]['confidence'], 'unknown')
 
     def test_geometry_or_state_changes_during_hint_cancel_before_input(self):
         self.prepare()
@@ -230,7 +230,30 @@ class EngineTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     self.engine.handle('show')
                 self.target.invoke.assert_not_called()
-                self.assertEqual(self.engine.session.phase, 'stopped')
+                self.assertEqual(self.engine.session.phase, 'restore' if cause == 'state' else 'stopped')
+
+    def test_precondition_block_requires_fresh_manual_ready_not_whole_lesson_restart(self):
+        self.prepare()
+        self.engine.session.index = 1
+        original = self.target.observe.side_effect
+        self.target.observe.side_effect = lambda step: Observation(Rect(0,0,20,20),('5',''),10.,object())
+        with self.assertRaises(ValueError): self.engine.handle('show')
+        self.assertEqual(self.engine.session.phase,'restore')
+        self.assertFalse(self.stop.is_set())
+        with self.assertRaises(ValueError): self.engine.handle('show')
+        self.target.invoke.assert_not_called()
+        self.target.observe.side_effect = original
+        self.engine.handle('ready',True)
+        self.engine.handle('show')
+        self.target.invoke.assert_called_once()
+
+    def test_explicit_resume_starts_unbound_and_not_ready(self):
+        engine = Engine(self.executor,start_index=2)
+        self.assertEqual((engine.session.index,engine.session.phase),(2,'unbound'))
+        with self.assertRaises(ValueError): engine.handle('show')
+        self.target.invoke.assert_not_called()
+        for invalid in (True,-1,5):
+            with self.assertRaises(ValueError): LessonSession(invalid)
 
     def test_stop_before_input_and_after_hint(self):
         self.prepare()
@@ -274,6 +297,17 @@ class EngineTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 self.engine.handle(op, True)
         self.target.invoke.assert_not_called()
+
+    def test_activation_only_for_explicit_demo_not_practice(self):
+        self.prepare()
+        self.target.foreground.side_effect = [False, True]
+        self.engine.handle('show')
+        self.target.request_focus.assert_called_once()
+        self.engine.handle('practice')
+        self.engine.handle('ready', True)
+        self.engine.handle('check')
+        self.engine.handle('next', True)
+        self.target.request_focus.assert_called_once()
 
     def test_restoration_sequence_and_local_journal_bound(self):
         self.assertEqual([s.restore for s in STEPS[1:]], [
@@ -319,6 +353,7 @@ class ProtocolTests(unittest.TestCase):
         self.assertEqual(normalize_state('Отображать как 9', 'Выражение — 9 плюс'), ('9', '9+'))
         self.assertEqual(normalize_state('Display is 14', 'Expression is 9 plus 5 equals'), ('14', '9+5='))
         self.assertEqual(normalize_state('0', 'Пусто'), ('0', ''))
+        self.assertEqual(normalize_state('Отображать как 0', 'Выражение — '), ('0', ''))
         for display, expression in (('109', ''), ('unknown 9', ''), ('9', '109+'), ('9', 'evil')):
             with self.assertRaises(ValueError):
                 normalize_state(display, expression)
@@ -370,6 +405,27 @@ class WindowsBoundaryTests(unittest.TestCase):
             with self.assertRaises(ValueError): target.invoke(ticket)
             ticket.pattern.Invoke.assert_called_once_with(waitTime=0)
 
+    def test_focus_request_only_to_bound_target_and_guarded(self):
+        target = self.target()
+        self.assertTrue(target.request_focus())
+        target.gui.SetForegroundWindow.assert_called_once_with(123)
+        target.native_state.return_value = None
+        with self.assertRaises(ValueError): target.request_focus()
+        target.gui.SetForegroundWindow.assert_called_once()
+
+    def test_readonly_layout_may_move_but_demo_needs_explicit_repin(self):
+        target = self.target()
+        moved = (target.binding[0],Rect(10,10,110,110),96)
+        target.native_state.return_value = moved
+        target.guard(require_focus=False)
+        with self.assertRaises(ValueError): target.guard()
+        target.scan = Mock(return_value={})
+        target.refresh_geometry()
+        self.assertEqual(target.binding,moved)
+        target.guard()
+        target.native_state.return_value = (moved[0],moved[1],120)
+        with self.assertRaises(ValueError):target.refresh_geometry()
+
     def test_scoped_scan_duplicate_missing_and_no_desktop_root(self):
         target = self.target()
         header = SimpleNamespace(AutomationId='Header', Name='Standard', IsOffscreen=False,
@@ -380,6 +436,11 @@ class WindowsBoundaryTests(unittest.TestCase):
         target.uia.ControlFromHandle.return_value = root
         self.assertIs(target.scan({'Header'})['Header'], header)
         target.uia.ControlFromHandle.assert_called_once_with(123)
+        header.Name = 'Режим калькулятора Обычный'
+        self.assertIs(target.scan({'Header'})['Header'], header)
+        header.Name = 'Режим калькулятора Инженерный'
+        with self.assertRaises(ValueError): target.scan({'Header'})
+        header.Name = 'Standard'
         with self.assertRaises(ValueError): target.scan({'num9Button'})
         root.GetChildren = lambda: [header, header]
         with self.assertRaises(ValueError): target.scan({'Header'})

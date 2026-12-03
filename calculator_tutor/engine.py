@@ -13,6 +13,11 @@ class Stopped(RuntimeError):
     pass
 
 
+class RestoreRequired(ValueError):
+    """No automated input was sent; explicit manual reset is required."""
+    pass
+
+
 @dataclass(frozen=True)
 class Observation:
     rect: object
@@ -70,14 +75,17 @@ class Executor:
         if not 0 <= self.clock() - observation.captured <= 0.25:
             raise ValueError('STALE_OBSERVATION')
         if step.before is not None and observation.state != step.before:
-            raise ValueError('RESTORE_STATE_MISMATCH')
+            raise RestoreRequired('RESTORE_STATE_MISMATCH')
         self.target.guard()  # Native HWND/identity/foreground/geometry readback.
         return observation
 
     def demonstrate(self, step):
         if not self.allow_input:
             raise ValueError('DEMO_INPUT_NOT_AUTHORIZED')
-        # Bounded waiting gives the owner time to focus Calculator after the panel.
+        self.require_running()
+        if not self.target.foreground():
+            self.target.request_focus()  # Only after explicit, confirmed Show.
+        # A denied activation request never bypasses the foreground guard.
         for _ in range(100):
             self.require_running()
             if self.target.foreground():
@@ -168,9 +176,9 @@ class Executor:
 
 
 class Engine:
-    def __init__(self, executor, journal=None):
+    def __init__(self, executor, journal=None, start_index=0):
         self.executor = executor
-        self.session = LessonSession()
+        self.session = LessonSession(start_index)
         self.journal = journal or Journal()
 
     def handle(self, op, confirmed=False):
@@ -195,6 +203,14 @@ class Engine:
                 raise
             s.bound()
         elif op == 'ready':
+            if s.phase != 'restore' or confirmed is not True:
+                raise ValueError('RESTORATION_CONFIRMATION_REQUIRED')
+            try:
+                self.executor.target.refresh_geometry()
+            except BaseException:
+                s.stop()
+                self.executor.cancel()
+                raise
             s.ready(confirmed)
         elif op == 'show':
             s.begin_demo()
@@ -202,6 +218,14 @@ class Engine:
                 self.executor.demonstrate(s.step)
                 self.executor.require_running()
                 s.demonstrated()
+            except RestoreRequired:
+                if self.executor.stop_event.is_set():
+                    s.stop()
+                    raise Stopped('STOPPED')
+                s.phase, s.mode, s.checked = 'restore', 'demo', None
+                s.message = 'Исходное состояние не совпало. Восстановите его вручную: ' + s.step.restore
+                self.journal.add(op, s, 'blocked_before_input')
+                raise
             except BaseException:
                 s.stop()  # Never retry/restore after an uncertain delivered input.
                 self.executor.cancel()
@@ -220,11 +244,11 @@ class Engine:
                 raise
             s.message = ('Результат совпал. «Далее» выбираете вы.' if s.checked is True else
                          'Результат не совпал. Повторите практику.' if s.checked is False else
-                         'Чтение результата недоступно. Переход возможен по вашему подтверждению.')
+                         'Результат не удалось проверить. Можно перейти дальше без подтверждённого результата.')
         elif op == 'next':
             s.next(confirmed)
         else:
             raise ValueError('INVALID_OPERATION')
-        confidence = ('verified' if prior_check is True else 'self_reported') if op == 'next' else None
+        confidence = ('verified' if prior_check is True else 'unknown') if op == 'next' else None
         self.journal.add(op, s, 'ok', step=action_index, confidence=confidence)
         return s.view()

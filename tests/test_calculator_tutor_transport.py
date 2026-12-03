@@ -10,14 +10,15 @@ from calculator_tutor.client import WorkerClient
 from calculator_tutor.engine import Engine, Executor
 from calculator_tutor.lesson import LessonSession
 from calculator_tutor.protocol import decode, encode
-from calculator_tutor.worker import RenderFailureHandler, serve
+from calculator_tutor.worker import RenderFailureHandler, safe_error_code, serve
 
 
 class ClientTests(unittest.TestCase):
     def client(self):
-        client = WorkerClient(Path('worker-python'), Path('package'), Path('journal'), clock=lambda: 10.)
+        client = WorkerClient(Path('worker-python'), Path('package'), Path('journal'), clock=lambda: 10., foreground_grant=Mock(return_value=True))
         client.process = Mock()
         client.process.poll.return_value = None
+        client.process.pid = 123
         client.process.stdin = io.BytesIO()
         client.process.stdout = io.BytesIO()
         return client
@@ -35,6 +36,17 @@ class ClientTests(unittest.TestCase):
         with self.assertRaises(RuntimeError): client.send('show')
         requests = [decode(s + b'\n') for s in client.process.stdin.getvalue().splitlines()]
         self.assertEqual([r['op'] for r in requests], ['bind', 'ready', 'stop'])
+
+    def test_only_explicit_show_grants_only_owned_child_foreground(self):
+        client = self.client()
+        client.send('show')
+        client.foreground_grant.assert_called_once_with(123)
+        self.assertTrue(client.last_foreground_grant)
+        client.stop()
+        client.foreground_grant.assert_called_once()
+        client = self.client()
+        client.send('check')
+        client.foreground_grant.assert_not_called()
 
     def test_command_timeout_stops_then_terminates_only_owned_process(self):
         client = self.client()
@@ -83,6 +95,10 @@ class ClientTests(unittest.TestCase):
 
 
 class WorkerTests(unittest.TestCase):
+    def test_error_code_does_not_expose_paths_or_raw_provider_text(self):
+        self.assertEqual(safe_error_code(ValueError('FOCUS_TIMEOUT')), 'FOCUS_TIMEOUT')
+        self.assertEqual(safe_error_code(OSError('private file or window 123')), 'OSERROR')
+
     def test_invalid_operation_cancels_without_target_or_input(self):
         target = Mock()
         executor = Executor(target, Mock(), threading.Event())

@@ -3,11 +3,17 @@ import argparse
 import logging
 from pathlib import Path
 import queue
+import re
 import sys
 import threading
 
 from .engine import Engine, Executor, Journal
 from .protocol import MAX_BYTES, decode, encode, request
+
+
+def safe_error_code(error):
+    code = str(error)
+    return code if re.fullmatch(r'[A-Z_]{1,64}', code) else type(error).__name__.upper()
 
 
 class RenderFailureHandler(logging.Handler):
@@ -55,13 +61,16 @@ def serve(engine, source, destination):
             ok = True
             try:
                 view = engine.handle(command['op'], command['confirmed'])
-            except BaseException:
+            except BaseException as error:
                 # No exception strings, HWND/PID/paths or application text in IPC.
                 ok = False
+                code = safe_error_code(error)
+                engine.journal.add('fault', engine.session, code)
                 view = engine.session.view()
-                view['message'] = ('Остановлено: проверьте окно и исходное состояние. Автоповтора нет.'
+                view['message'] = (view['message'] if code == 'RESTORE_STATE_MISMATCH' and view['phase'] == 'restore' else
+                                   f'Остановлено ({code}): проверьте окно и исходное состояние. Автоповтора нет.'
                                    if view['phase'] == 'stopped' else
-                                   'Действие недоступно в текущем этапе. Подтвердите подготовку.')
+                                   f'Действие недоступно ({code}). Подтвердите подготовку.')
             destination.write(encode(dict(v=1, id=command['id'], ok=ok, view=view)))
             destination.flush()
             if engine.executor.stop_event.is_set():
@@ -77,6 +86,7 @@ def main(argv=None):
     parser.add_argument('--approved-demo-input', action='store_true')
     parser.add_argument('--calculator-package-root', type=Path, required=True)
     parser.add_argument('--journal', type=Path, required=True)
+    parser.add_argument('--start-step', type=int, choices=range(1,6), default=1)
     args = parser.parse_args(argv)
     if sys.version_info[:3] != (3, 14, 10):
         raise ValueError('PYTHON_31410_REQUIRED')
@@ -97,7 +107,7 @@ def main(argv=None):
     logger.setLevel(logging.DEBUG)
     logger.addHandler(handler)
     try:
-        return serve(Engine(executor, Journal(args.journal)), sys.stdin.buffer.raw, sys.stdout.buffer)
+        return serve(Engine(executor, Journal(args.journal), args.start_step-1), sys.stdin.buffer.raw, sys.stdout.buffer)
     finally:
         logger.removeHandler(handler)
 

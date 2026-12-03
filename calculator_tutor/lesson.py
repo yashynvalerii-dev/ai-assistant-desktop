@@ -42,9 +42,9 @@ def normalize_state(display, expression):
         if display.startswith(prefix):
             display = display[len(prefix):]
             break
-    for prefix in ('expression is ', 'выражение — '):
-        if expression.startswith(prefix):
-            expression = expression[len(prefix):]
+    for prefix in ('expression is', 'выражение —'):
+        if expression == prefix or expression.startswith(prefix + ' '):
+            expression = expression[len(prefix):].lstrip()
             break
     if expression in ('empty', 'пусто'):
         expression = ''
@@ -57,8 +57,10 @@ def normalize_state(display, expression):
 
 
 class LessonSession:
-    def __init__(self):
-        self.index = 0
+    def __init__(self, start_index=0):
+        if type(start_index) is not int or not 0 <= start_index < len(STEPS):
+            raise ValueError('INVALID_START_STEP')
+        self.index = start_index
         self.phase = 'unbound'
         self.mode = 'demo'
         self.checked = None
@@ -83,8 +85,9 @@ class LessonSession:
         if self.phase != 'restore' or confirmed is not True:
             raise ValueError('RESTORATION_CONFIRMATION_REQUIRED')
         self.phase = 'ready' if self.mode == 'demo' else 'practice'
-        self.message = ('Нажмите «Показать» и перейдите в Калькулятор.' if self.mode == 'demo' else
-                        'Выполните действие сами. Учитель ничего не нажимает. Затем вернитесь к панели.')
+        self.message = ('Готовность подтверждена. Проверяем условия показа.' if self.mode == 'demo' else
+                        'Сначала вручную восстановите состояние по инструкции выше, затем выполните действие. '
+                        'Учитель ничего не нажимает. После этого проверьте результат в панели.')
 
     def begin_demo(self):
         if self.phase != 'ready' or self.mode != 'demo':
@@ -96,7 +99,7 @@ class LessonSession:
         if self.phase != 'showing':
             raise ValueError('INVALID_TRANSITION')
         self.phase = 'demonstrated'
-        self.message = 'Показ завершён. Для практики восстановите исходное состояние вручную.'
+        self.message = 'Понятно? Выберите «Да — попробую сам» или «Нет — покажи ещё раз».'
 
     def restore(self, mode):
         if self.phase in ('unbound', 'showing', 'stopped', 'complete') or mode not in ('demo', 'practice'):
@@ -107,11 +110,12 @@ class LessonSession:
         self.message = 'Восстановите состояние по инструкции. Автоматического восстановления нет.'
 
     def next(self, confirmed):
+        # confirmed is the explicit request to navigate, not a claim of mastery.
         if self.phase != 'practice' or confirmed is not True or self.checked is False:
             raise ValueError('PRACTICE_CONFIRMATION_REQUIRED')
         if self.index == len(STEPS) - 1:
             self.phase = 'complete'
-            self.message = 'Урок завершён: 9 + 5 = 14. Новых действий не будет.'
+            self.message = 'Проход урока завершён. Проверенные результаты отмечены в списке шагов.'
         else:
             self.index += 1
             self.phase, self.mode, self.checked = 'restore', 'demo', None
