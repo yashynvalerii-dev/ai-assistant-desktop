@@ -20,6 +20,12 @@ def error_code(error):
     return value if re.fullmatch(r"[A-Z_]{1,64}", value) else type(error).__name__.upper()
 
 
+def expected_cancellation(code, reason=None):
+    expected = {'MANUAL_ESCAPE_STOP', 'EXTERNAL_STOP', 'FOREGROUND_CHANGED',
+                'WINDOW_GEOMETRY_OR_IDENTITY_CHANGED', 'WINDOW_BINDING_INVALID'}
+    return code in expected or code == 'STOP_REQUESTED' and reason in expected
+
+
 def find_calculator(gui):
     matches = {}
     for title in ("Калькулятор", "Calculator", "Calculatrice"):
@@ -166,7 +172,11 @@ def worker(package, run_dir):
     class CaptureErrors(logging.Handler):
         def emit(self, record):
             if record.exc_info:
-                halt("UPSTREAM_RENDER_ERROR", error=True)
+                code = error_code(record.exc_info[1])
+                if expected_cancellation(code, state['reason']):
+                    halt(state['reason'] or code)
+                else:
+                    halt("UPSTREAM_RENDER_ERROR", error=True)
 
     handler = CaptureErrors()
     flash.logger.setLevel(logging.DEBUG)
@@ -245,7 +255,7 @@ def worker(package, run_dir):
             halt("HARD_FLASH_DEADLINE", error=True)
         except Exception as e:
             code = error_code(e)
-            halt(code, error=code not in {"MANUAL_ESCAPE_STOP", "EXTERNAL_STOP", "FOREGROUND_CHANGED"})
+            halt(code, error=not expected_cancellation(code, state['reason']))
 
     monitor_thread = threading.Thread(target=monitor, name="calculator-flash-guard", daemon=True)
     flash_threads = []
@@ -280,7 +290,8 @@ def worker(package, run_dir):
         else:
             raise TimeoutError("FLASH_COMPLETION_TIMEOUT")
     except BaseException as e:
-        halt(error_code(e), error=True)
+        code = error_code(e)
+        halt(code, error=not expected_cancellation(code, state['reason']))
     finally:
         monitor_done.set()
         result["cancel_ack"] = session.stop()
@@ -307,7 +318,8 @@ def worker(package, run_dir):
                 or result["remaining_flash_threads"] or not result["guard_stopped"]
                 or result["active_overlays_remaining"] or class_errors or before != resources()):
             result["errors"].append("CLEANUP_NOT_CONFIRMED")
-        if result["submissions"] == 1 and not result["positive_opacity_frames"]:
+        if (result["submissions"] == 1 and not result["positive_opacity_frames"]
+                and state['reason'] == 'NATURAL_COMPLETION'):
             result["errors"].append("NO_POSITIVE_OPACITY_FRAME")
         save()
         flash.logger.removeHandler(handler)

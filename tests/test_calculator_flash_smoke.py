@@ -5,10 +5,16 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock
 
-from tools.calculator_flash_smoke import error_code, find_calculator, find_digit, main
+from tools.calculator_flash_smoke import error_code, expected_cancellation, find_calculator, find_digit, main
 
 
 class SmokePreflightTests(unittest.TestCase):
+    def test_expected_policy_cancellation_is_not_render_failure(self):
+        self.assertTrue(expected_cancellation('STOP_REQUESTED', 'EXTERNAL_STOP'))
+        self.assertTrue(expected_cancellation('FOREGROUND_CHANGED'))
+        self.assertFalse(expected_cancellation('STOP_REQUESTED'))
+        self.assertFalse(expected_cancellation('OSERROR', 'EXTERNAL_STOP'))
+
     def test_exact_lookup_without_desktop_enumeration(self):
         gui = Mock()
         gui.FindWindowEx.side_effect = lambda parent, after, cls, title: (
