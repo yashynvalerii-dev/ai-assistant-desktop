@@ -9,7 +9,7 @@ from .semantics import policy_hash, validate_policy, validate_visit
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    for flag in ('approved-readonly', 'confirm-empty-document', 'approved-static-names', 'owned-popup', 'confirm-reopened', 'preliminary'):
+    for flag in ('approved-readonly', 'confirm-empty-document', 'approved-static-names', 'owned-popup', 'confirm-reopened', 'preliminary', 'foreground-check'):
         parser.add_argument('--' + flag, action='store_true')
     parser.add_argument('--session', required=True)
     parser.add_argument('--policy', required=True)
@@ -34,8 +34,15 @@ def main(argv=None):
         session = validate_session(read_json(args.session))
         if session['expectedExe'] != args.expected_exe:
             raise ValueError('SESSION_EXECUTABLE_MISMATCH')
-        result = validate_visit(capture_visit(session, policy, args.context, args.hwnd,
-                                             args.owned_popup, args.confirm_reopened, progress, preliminary=args.preliminary))
+        if args.foreground_check:
+            if policy['contexts'][args.context]['kind'] != 'main' or args.owned_popup or args.preliminary or args.confirm_reopened:
+                raise ValueError('INVALID_FOREGROUND_REQUEST')
+            from .foreground import inspect_foreground
+            progress('binding', 0)
+            result = inspect_foreground(session, policy['contexts'][args.context])
+        else:
+            result = validate_visit(capture_visit(session, policy, args.context, args.hwnd,
+                                                 args.owned_popup, args.confirm_reopened, progress, preliminary=args.preliminary))
         raw = dump(result)
         if len(raw) > MAX_TOTAL:
             raise ValueError('CAPTURE_BYTE_LIMIT')

@@ -1,0 +1,98 @@
+{
+  "schemaVersion": "blocked-structural-candidate-1",
+  "executable": false,
+  "status": "BLOCKED_SCHEMA_UNREPRESENTABLE",
+  "application": "mspaint",
+  "fixedVersion": "10.0.19041.746",
+  "context": "view-tab",
+  "source": "one previously approved preliminary view-tab capture; human-selected context, not observed Name",
+  "matchingTargetsInSource": 1,
+  "reopenedEvidence": false,
+  "validationError": "INVALID_STRUCTURAL_FEATURES",
+  "blocker": "Custom ancestors are prohibited by current structural-1. Two TabItems are structurally indistinguishable and selected state was not collected. Do not remove levels or relax types silently.",
+  "candidate": {
+    "locatorVersion": "structural-1",
+    "ancestorChain": [
+      {
+        "type": "Window",
+        "automationId": "",
+        "className": "MSPaintApp",
+        "patterns": {
+          "Window": true
+        }
+      },
+      {
+        "type": "Pane",
+        "automationId": "",
+        "className": "UIRibbonCommandBarDock",
+        "patterns": {}
+      },
+      {
+        "type": "Pane",
+        "automationId": "",
+        "className": "UIRibbonCommandBar",
+        "patterns": {}
+      },
+      {
+        "type": "Pane",
+        "automationId": "",
+        "className": "UIRibbonWorkPane",
+        "patterns": {}
+      },
+      {
+        "type": "Pane",
+        "automationId": "",
+        "className": "NUIPane",
+        "patterns": {}
+      },
+      {
+        "type": "Pane",
+        "automationId": "",
+        "className": "NetUIHWND",
+        "patterns": {}
+      },
+      {
+        "type": "Pane",
+        "automationId": "",
+        "className": "",
+        "patterns": {
+          "Value": true
+        }
+      },
+      {
+        "type": "Custom",
+        "automationId": "",
+        "className": "",
+        "patterns": {}
+      },
+      {
+        "type": "Custom",
+        "automationId": "",
+        "className": "",
+        "patterns": {}
+      }
+    ],
+    "target": {
+      "type": "ToolBar",
+      "automationId": "",
+      "className": "",
+      "patterns": {
+        "Value": true
+      }
+    },
+    "children": [
+      {
+        "features": {
+          "automationId": "",
+          "className": "",
+          "patterns": {
+            "Invoke": true,
+            "Toggle": true
+          },
+          "type": "CheckBox"
+        },
+        "count": 3
+      }
+    ]
+  }
+}

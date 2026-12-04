@@ -200,6 +200,7 @@ class ContextBinding(Binding):
             fail('MAIN_SESSION_IDENTITY_CHANGED')
 
     def state(self):
+        self.check_environment()
         self.check_main()
         g, h, s = self.gui, self.hwnd, self.session
         if not h or not g.IsWindow(h) or g.GetAncestor(h, 2) != h or not g.IsWindowVisible(h) or g.IsIconic(h):
