@@ -14,20 +14,55 @@ class NativeEnvironment:
             import ctypes as c
             from ctypes import wintypes as w
             self.c, self.w = c, w
-            user, kernel, wts = (c.WinDLL(n, use_last_error=True) for n in ('user32', 'kernel32', 'wtsapi32'))
-            def api(dll, name, args, result):
-                fn = getattr(dll, name); fn.argtypes, fn.restype = args, result
-                return fn
-            self.thread = api(kernel,'GetCurrentThreadId',[],w.DWORD)
-            self.desktop = api(user,'GetThreadDesktop',[w.DWORD],w.HANDLE)
-            self.info = api(user,'GetUserObjectInformationW',[w.HANDLE,c.c_int,c.c_void_p,w.DWORD,c.POINTER(w.DWORD)],w.BOOL)
-            self.query = api(wts,'WTSQuerySessionInformationW',[w.HANDLE,w.DWORD,c.c_int,c.POINTER(c.c_void_p),c.POINTER(w.DWORD)],w.BOOL)
-            self.free = api(wts,'WTSFreeMemory',[c.c_void_p],None)
-            self.biased = api(kernel,'QueryInterruptTime',[c.POINTER(c.c_ulonglong)],None)
-            self.unbiased = api(kernel,'QueryUnbiasedInterruptTime',[c.POINTER(c.c_ulonglong)],w.BOOL)
-
         except Exception:
-            raise EnvironmentPause('API_RESOLUTION') from None
+            raise EnvironmentPause('API_RESOLUTION', 'CTYPES_IMPORT') from None
+        user = self.load(c, 'user32', 'DLL_LOAD_USER32')
+        kernel = self.load(c, 'kernel32', 'DLL_LOAD_KERNEL32')
+        wts = self.load(c, 'wtsapi32', 'DLL_LOAD_WTSAPI32')
+        self.thread = self.prepare(kernel, 'GetCurrentThreadId', lambda: ([], w.DWORD),
+            'EXPORT_GET_CURRENT_THREAD_ID', 'SIGNATURE_GET_CURRENT_THREAD_ID')
+        self.desktop = self.prepare(user, 'GetThreadDesktop', lambda: ([w.DWORD], w.HANDLE),
+            'EXPORT_GET_THREAD_DESKTOP', 'SIGNATURE_GET_THREAD_DESKTOP')
+        self.info = self.prepare(user, 'GetUserObjectInformationW',
+            lambda: ([w.HANDLE,c.c_int,c.c_void_p,w.DWORD,c.POINTER(w.DWORD)],w.BOOL),
+            'EXPORT_GET_USER_OBJECT_INFORMATION_W', 'SIGNATURE_GET_USER_OBJECT_INFORMATION_W')
+        self.query = self.prepare(wts, 'WTSQuerySessionInformationW',
+            lambda: ([w.HANDLE,w.DWORD,c.c_int,c.POINTER(c.c_void_p),c.POINTER(w.DWORD)],w.BOOL),
+            'EXPORT_WTS_QUERY_SESSION_INFORMATION_W', 'SIGNATURE_WTS_QUERY_SESSION_INFORMATION_W')
+        self.free = self.prepare(wts, 'WTSFreeMemory', lambda: ([c.c_void_p],None),
+            'EXPORT_WTS_FREE_MEMORY', 'SIGNATURE_WTS_FREE_MEMORY')
+        self.biased = self.prepare(kernel, 'QueryInterruptTime', lambda: ([c.POINTER(c.c_ulonglong)],None),
+            'EXPORT_QUERY_INTERRUPT_TIME', 'SIGNATURE_QUERY_INTERRUPT_TIME')
+        self.unbiased = self.prepare(kernel, 'QueryUnbiasedInterruptTime', lambda: ([c.POINTER(c.c_ulonglong)],w.BOOL),
+            'EXPORT_QUERY_UNBIASED_INTERRUPT_TIME', 'SIGNATURE_QUERY_UNBIASED_INTERRUPT_TIME')
+
+    @staticmethod
+    def load(c, name, step):
+        try:
+            dll = c.WinDLL(name, use_last_error=True)
+            if dll is None:
+                raise ValueError()
+            return dll
+        except Exception:
+            raise EnvironmentPause('API_RESOLUTION', step) from None
+
+    @staticmethod
+    def prepare(dll, name, signature, export_step, signature_step):
+        try:
+            fn = getattr(dll, name)
+            if not callable(fn):
+                raise ValueError()
+        except Exception:
+            raise EnvironmentPause('API_RESOLUTION', export_step) from None
+        try:
+            args, result = signature()
+            fn.argtypes = args
+            fn.restype = result
+            if fn.argtypes != args or fn.restype is not result:
+                raise ValueError()
+            return fn
+        except Exception:
+            raise EnvironmentPause('API_RESOLUTION', signature_step) from None
 
     @staticmethod
     def call(subreason, fn, *args):
@@ -84,10 +119,11 @@ class EnvironmentGuard:
         self.backend, self.clock = backend,clock
         self.previous, self.last, self.paused = None,None,None
         self.environment_subreason = None
+        self.environment_api_step = None
 
     def check(self, force=False):
         if self.paused:
-            if self.paused == 'PAUSE_ENVIRONMENT_UNKNOWN': raise EnvironmentPause(self.environment_subreason)
+            if self.paused == 'PAUSE_ENVIRONMENT_UNKNOWN': raise EnvironmentPause(self.environment_subreason, self.environment_api_step)
             fail(self.paused)
         try:
             now=NativeEnvironment.call('CLOCK_QUERY',self.clock)
@@ -116,7 +152,8 @@ class EnvironmentGuard:
             if type(error) is EnvironmentPause:
                 self.paused = 'PAUSE_ENVIRONMENT_UNKNOWN'
                 self.environment_subreason = error.environment_subreason
-                raise EnvironmentPause(self.environment_subreason) from None
+                self.environment_api_step = error.environment_api_step
+                raise EnvironmentPause(self.environment_subreason, self.environment_api_step) from None
             code=error.args[0] if type(error) is ValueError and len(error.args)==1 else None
             self.paused=code if type(code) is str and code in known else 'PAUSE_ENVIRONMENT_UNKNOWN'
             if self.paused == 'PAUSE_ENVIRONMENT_UNKNOWN':

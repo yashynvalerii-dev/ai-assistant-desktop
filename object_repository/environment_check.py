@@ -14,6 +14,7 @@ from .diagnostics import environment_report,validate_environment_report
 def main(argv=None):
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--approved-native-check',action='store_true')
+    parser.add_argument('--prepare-only',action='store_true',help='Resolve DLLs/exports/signatures only; no native state reads')
     parser.add_argument('--out',type=Path,required=True)
     args=parser.parse_args(argv)
     if not args.approved_native_check or sys.version_info[:3]!=(3,14,10):
@@ -22,7 +23,9 @@ def main(argv=None):
     exit_code=0
     try:
         from .supervisor import run_capture
-        result=run_capture(None,'main',environment_only=True)
+        options = {'environment_only': True}
+        if args.prepare_only: options['environment_prepare_only'] = True
+        result=run_capture(None,'main',**options)
         exit_code = 0 if result['code'] == 'READY' else 130 if result['code'] == 'STOPPED' else 2
     except KeyboardInterrupt:
         result={'schemaVersion':'environment-check-1','code':'STOPPED','environmentSubreason':None}
@@ -30,6 +33,8 @@ def main(argv=None):
     except Exception as error:
         result=environment_report(error)
         exit_code=2
+    if args.prepare_only:
+        result = dict(result,checkScope='API_PREPARATION')
     validate_environment_report(result)
     try:
         args.out.parent.mkdir(parents=True,exist_ok=True)
