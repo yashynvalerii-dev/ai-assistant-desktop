@@ -13,6 +13,8 @@ class Binding:
         import win32gui
         import win32process
         self.psutil, self.api, self.gui, self.process = psutil, win32api, win32gui, win32process
+        from .environment import EnvironmentGuard
+        self.environment = EnvironmentGuard()
         expected = Path(expected_exe).resolve(strict=True)
         if not expected.is_file() or expected.suffix.lower() != '.exe':
             fail('EXECUTABLE_REQUIRED')
@@ -20,7 +22,12 @@ class Binding:
         self.hwnd = hwnd if hwnd is not None else self.gui.GetForegroundWindow()
         self.initial = self.state()
 
+    def check_environment(self):
+        if getattr(self, 'environment', None) is not None:
+            self.environment.check()
+
     def state(self):
+        self.check_environment()
         g, h = self.gui, self.hwnd
         if not h or not g.IsWindow(h) or g.GetAncestor(h, 2) != h or not g.IsWindowVisible(h) or g.IsIconic(h):
             fail('SELECTED_WINDOW_UNAVAILABLE')

@@ -60,11 +60,16 @@ def main(argv=None):
     select.add_argument('--owned-popup', action='store_true')
     select.add_argument('--hwnd', type=int)
     cap.add_argument('--out', type=Path, required=True)
+    foreground = sub.add_parser('foreground-check', help='Native-only bounded diagnostic, no UIA or capture authorization')
+    foreground.add_argument('--session', type=Path, required=True)
+    foreground.add_argument('--policy', type=Path, required=True)
+    foreground.add_argument('--context', default='main')
+    foreground.add_argument('--out', type=Path, required=True)
     listing = sub.add_parser('owned-list', help='Private native handles of proven owned windows, no UIA/Name')
     listing.add_argument('--session', type=Path, required=True)
     listing.add_argument('--policy', type=Path, required=True)
     listing.add_argument('--context', required=True)
-    for live in (bind, cap, listing):
+    for live in (bind, cap, listing, foreground):
         live.add_argument('--approved-readonly', action='store_true')
         live.add_argument('--confirm-empty-document', action='store_true')
         live.add_argument('--delay', type=int, choices=range(11), default=10)
@@ -80,7 +85,7 @@ def main(argv=None):
     verify = sub.add_parser('verify')
     verify.add_argument('directory', type=Path)
     args = parser.parse_args(argv)
-    if args.op in ('bind', 'capture', 'owned-list'):
+    if args.op in ('bind', 'capture', 'owned-list', 'foreground-check'):
         if not args.approved_readonly or not args.confirm_empty_document or sys.version_info[:3] != (3, 14, 10):
             parser.error('Separate owner approval and existing Python 3.14.10 required')
         if args.op == 'capture' and not (args.approved_static_names and args.confirm_context):
@@ -96,8 +101,8 @@ def main(argv=None):
         elif args.op == 'policy-check':
             validate_policy(read_json(args.policy))
             print('POLICY_VALID (not live approval)')
-        elif args.op in ('bind', 'capture', 'owned-list'):
-            if args.op in ('capture', 'owned-list'):
+        elif args.op in ('bind', 'capture', 'owned-list', 'foreground-check'):
+            if args.op in ('capture', 'owned-list', 'foreground-check'):
                 policy = validate_policy(read_json(args.policy))
                 if args.context not in policy['contexts']:
                     raise ValueError('CONTEXT_NOT_IN_POLICY')
@@ -105,8 +110,12 @@ def main(argv=None):
                     raise ValueError('PRELIMINARY_MUST_DENY_NAMES')
                 from .contexts import validate_session
                 session = validate_session(read_json(args.session))
+            from .environment import EnvironmentGuard
+            environment = EnvironmentGuard()
+            environment.check(force=True)
             print(f'Wait {args.delay}s: manually activate the declared empty context; Ctrl+C stops.', flush=True)
             time.sleep(args.delay)
+            environment.check(force=True)
             if args.op == 'bind':
                 from .contexts import create_session
                 session = create_session(args.expected_exe, args.preliminary_budget, args.expected_version)
@@ -114,6 +123,16 @@ def main(argv=None):
                 with args.out.open('xb') as stream:
                     stream.write(dump(session))
                 print('PRIVATE_SESSION_PINNED')
+            elif args.op == 'foreground-check':
+                from .supervisor import run_capture
+                value = run_capture(session['expectedExe'], args.context,
+                    context_request={'session': args.session.resolve(), 'policy': args.policy.resolve(),
+                                     'policySha256': policy_hash(policy), 'ownedPopup': False,
+                                     'reopened': False, 'foregroundDiagnostic': True}, environment=environment)
+                args.out.parent.mkdir(parents=True, exist_ok=True)
+                with args.out.open('xb') as stream:
+                    stream.write(dump(value))
+                print('FOREGROUND_' + value['foregroundKind'] + '; diagnostic only, captureAuthorized=false')
             elif args.op == 'owned-list':
                 from .contexts import ContextBinding
                 print('PRIVATE OWNED HWNDs (do not upload): ' + str(ContextBinding.list_owned(session, policy['contexts'][args.context])))
@@ -125,7 +144,7 @@ def main(argv=None):
                     value = run_capture(session['expectedExe'], args.context, args.hwnd,
                         context_request={'session': args.session.resolve(), 'policy': args.policy.resolve(),
                                          'policySha256': policy_hash(policy),
-                                         'ownedPopup': args.owned_popup, 'reopened': args.confirm_reopened, 'preliminary': args.preliminary})
+                                         'ownedPopup': args.owned_popup, 'reopened': args.confirm_reopened, 'preliminary': args.preliminary}, environment=environment)
                 review = review_visit(value)
                 args.out.mkdir(parents=True, exist_ok=False)
                 (args.out / 'capture.json').write_bytes(dump(value))

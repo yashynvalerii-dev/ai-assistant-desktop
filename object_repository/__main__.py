@@ -54,8 +54,12 @@ def main(argv=None):
                 if sys.version_info[:3] != (3, 14, 10):
                     parser.error('Р—Р°РїСѓСЃРєР°Р№С‚Рµ capture СЃСѓС‰РµСЃС‚РІСѓСЋС‰РµР№ Python 3.14.10 venv')
                 print(f'Р§РµСЂРµР· {args.delay} СЃ Р±СѓРґРµС‚ РїСЂРѕС‡РёС‚Р°РЅРѕ РІС‹Р±СЂР°РЅРЅРѕРµ РѕРєРЅРѕ; Р°РєС‚РёРІРёСЂСѓР№С‚Рµ РїСѓСЃС‚РѕРµ СѓС‡РµР±РЅРѕРµ РѕРєРЅРѕ. Ctrl+C вЂ” РѕС‚РјРµРЅР°.', flush=True)
+                from .environment import EnvironmentGuard
+                environment = EnvironmentGuard()
+                environment.check(force=True)
                 time.sleep(args.delay)
-                result = run_capture(args.expected_exe, args.context, args.hwnd)
+                environment.check(force=True)
+                result = run_capture(args.expected_exe, args.context, args.hwnd, environment=environment)
             else:
                 sources = load_sources(args.source)
                 result = {'schemaVersion': 'capture-1', 'application': {
