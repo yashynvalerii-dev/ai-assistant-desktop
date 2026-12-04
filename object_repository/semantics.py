@@ -4,9 +4,10 @@ import hashlib
 import re
 import unicodedata
 
+from .structural_locator import is_structural, validate_locator, locate
 from .data import IDENTIFIER, SENSITIVE, dump, fail, label, snapshot
 
-SEMANTIC_VERSION = '0.2.1'
+SEMANTIC_VERSION = '0.2.2'
 MAX_CONTEXTS = 16
 MAX_VISITS = 32
 NAME_TYPES = {'MenuItem', 'MenuBar', 'Button', 'CheckBox', 'RadioButton', 'Text'}
@@ -89,7 +90,14 @@ def validate_policy(policy):
         if context['kind'] == 'view':
             root = context['viewRoot']
             if root is not None:
-                validate_exact_selector(root, {'Group', 'Pane', 'ToolBar', 'Tab'})
+                if is_structural(root):
+                    validate_locator(root)
+                    if root['ancestorChain'][0]['className'] != context['rootClass']:
+                        fail('STRUCTURAL_ROOT_CLASS_MISMATCH')
+                    if context['nameRules']:
+                        fail('STRUCTURAL_NAMES_FORBIDDEN')
+                else:
+                    validate_exact_selector(root, {'Group', 'Pane', 'ToolBar', 'Tab'})
         rules = context['nameRules']
         if type(rules) is not list or len(rules) > 64:
             fail('RULE_LIMIT')
@@ -163,11 +171,16 @@ def selector_matches(sel, node, ancestors):
 
 def view_scope(node, ancestors, spec):
     root = spec['viewRoot']
+    if is_structural(root):
+        return False  # Structural evidence never grants permission to read Name.
     chain = ancestors + (node,)
     return root is not None and any(selector_matches(root, item, chain[:i]) for i, item in enumerate(chain))
 
 
-def validate_view(snapshot, coverage, spec):
+def validate_view(snapshot, coverage, spec, check=lambda: None):
+    if is_structural(spec['viewRoot']):
+        locate(snapshot, coverage, spec['viewRoot'], check)
+        return
     if coverage['truncated'] or coverage['excludedPasswordBranches']:
         fail('VIEW_CONTEXT_INCOMPLETE')
     stack = [(snapshot['windows'][0]['elements'][0], ())]
@@ -259,7 +272,7 @@ def validate_visit(value):
     if 'purpose' in value and value['purpose'] != 'preliminary':
         fail('INVALID_VISIT_PURPOSE')
     label(value['contextId'])
-    if value['scannerVersion'] not in ('0.2.0', SEMANTIC_VERSION) or type(value['reopenedConfirmed']) is not bool:
+    if value['scannerVersion'] not in ('0.2.0', '0.2.1', SEMANTIC_VERSION) or type(value['reopenedConfirmed']) is not bool:
         fail('INVALID_VISIT_EVIDENCE')
     if (any(type(value[k]) is not str for k in ('visitId', 'sessionId', 'policySha256'))
             or not re.fullmatch(r'[0-9a-f]{32}', value['visitId']) or not re.fullmatch(r'[0-9a-f]{32}', value['sessionId'])
@@ -285,6 +298,7 @@ def validate_visit(value):
         if policy_context['viewRoot'] is None and value.get('purpose') != 'preliminary':
             fail('VIEW_ROOT_REQUIRED_FOR_FINAL')
         validate_view(value['snapshot'], value['coverage'], policy_context)
+    structural = policy_context['kind'] == 'view' and is_structural(policy_context['viewRoot'])
     stack = [(value['snapshot']['windows'][0]['elements'][0], ())]
     approved = {name for rule in policy_context['nameRules'] for name in rule['allowedNames']}
     while stack:
@@ -294,6 +308,8 @@ def validate_visit(value):
             fail('INVALID_LABEL_EVIDENCE')
         if type(evidence['meaningConfirmed']) is not bool:
             fail('INVALID_MEANING_EVIDENCE')
+        if structural and evidence != empty_label():
+            fail('STRUCTURAL_NAMES_FORBIDDEN')
         if evidence['status'] == 'approved':
             if node['type'] not in ALL_NAME_TYPES or evidence['observedName'] not in approved:
                 fail('UNAPPROVED_EXPORTED_LABEL')

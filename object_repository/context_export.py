@@ -4,6 +4,7 @@ from pathlib import Path
 import re
 
 from integrations.passport_builder.passport_builder import build
+from .structural_locator import is_structural
 from .data import IDENTIFIER, MAX_TOTAL, PATTERNS, SENSITIVE, dump, fail, read_json
 from .export import BUILDER_SHA, filtered, verify_export
 from .semantics import (MAX_CONTEXTS, MAX_VISITS, SEMANTIC_VERSION, projection,
@@ -85,6 +86,11 @@ def export_contexts(visits, policy, out, baseline_dir=None, reviewed=False, unsu
             context['viewRoot'] = policy['contexts'][context_id]['viewRoot']
             context['presenceEvidence'] = ('unique_visible_structural_anchor' if context['viewRoot'] is not None
                                            else 'human_declared_structural_only')
+        if context['kind'] == 'view' and is_structural(context['viewRoot']):
+            context['presenceEvidence'] = 'unique_reopened_structural_description'
+            context['structuralEvidence'] = {'locatorVersion': 'structural-1', 'visits': 2,
+                'samePolicy': True, 'sameSession': True, 'reopened': True,
+                'semanticMeaningConfirmed': False, 'actionTested': False}
         context['coverage'].append(value['coverage'])
         context.setdefault('localeObservations', []).append({'value': value['application']['locale'], 'source': value['application']['localeSource']})
         stack = [(value['snapshot']['windows'][0]['elements'][0], (), (), False)]
