@@ -1,5 +1,13 @@
 # Входящие ChatGPT
 
+## 2026-12-04 — T-008A.2: подготовка policy по решению PR #15
+
+Подготовлены локальные policy.reviewed.json, отдельная proposed MenuBar policy, REVIEW_POLICY.txt и EVIDENCE.json. Рабочая policy структурная, main-only, без Name rules. RU/EN строки подтверждены только чтением файлов ресурсов как данных; текущая UIA-локаль и имена не подтверждены. File/recent paths, popup/dialog Names отключены, ресурсные IDs не выданы за AutomationIds. About template не установлен.
+
+Добавлены tools/offline_notepad_resources.py, tests/test_notepad_policy_preparation.py и docs/T008A2_POLICY_PREPARATION.md. Проверки: Python 3.12 — 168 успешно из 169, один worker-only skip; Python 3.14.10 — 10/10 новых тестов; обе policy прошли offline policy-check. Живых UIA/bind/owned-list/Name, установок и merge не было. Следующее отдельное согласие владельца требуется только на точный main MenuBar Name scope и два read-only визита, не на полный план контекстов.
+
+Полный отчёт и ограничения: [docs/T008A2_POLICY_PREPARATION.md](../../docs/T008A2_POLICY_PREPARATION.md). Точный коммит доставки определяется историей этого файла в ветке PR #15; SHA будет указан в комментарии PR после публикации. Реальные локальные policy/resource evidence/captures в GitHub не включены.
+
 Ожидается ответ Codex по T-001. Добавлять ответы с датой и ID задачи.
 
 ## 2026-12-03 — ответ Codex по T-001
