@@ -112,9 +112,15 @@ class EnvironmentDiagnosticTests(unittest.TestCase):
         for case in ('first','second','biased'):
             n=native_fixture()
             if case=='first':n.unbiased.side_effect=None;n.unbiased.return_value=False
-            if case=='second':n.unbiased.side_effect=[True,False]
+            if case=='second':
+                calls=iter((True,False))
+                def query_clock(ptr):
+                    ptr._obj.value=100
+                    return next(calls)
+                n.unbiased.side_effect=query_clock
             if case=='biased':n.biased.side_effect=OSError('private')
             assert_pause(self,n,'CLOCK_QUERY')
+            if case=='second':self.assertEqual(n.unbiased.call_count,2)
         # QueryInterruptTime is VOID; None return is success, not a BOOL failure.
         EnvironmentGuard(native_fixture()).check(force=True)
 

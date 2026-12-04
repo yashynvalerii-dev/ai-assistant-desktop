@@ -53,7 +53,7 @@ class ApiPreparationTests(unittest.TestCase):
                 else:setattr(modules[module],name,object())
                 with patch('ctypes.WinDLL',side_effect=lambda n,**kw:modules[n]):
                     with self.assertRaises(d.EnvironmentPause) as error:NativeEnvironment()
-                self.assertEqual(error.exception.environment_api_step,'EXPORT_'+token)
+                self.assertEqual(error.exception.environment_api_step,'DLL_LOAD_REALTIME_APISET' if name=='QueryInterruptTime' else 'EXPORT_'+token)
                 for obj in modules.values():
                     for fn in vars(obj).values():
                         if isinstance(fn,Mock):fn.assert_not_called()
@@ -138,6 +138,7 @@ class ApiPreparationTests(unittest.TestCase):
     def test_prepare_only_worker_never_samples_environment_or_reads_app(self):
         out=io.BytesIO()
         with patch.object(worker.sys,'version_info',(3,14,10)),patch('object_repository.environment.NativeEnvironment') as native,patch('object_repository.environment.EnvironmentGuard') as guard,patch('object_repository.windows.capture') as capture,patch.object(worker.sys,'stdout',SimpleNamespace(buffer=out)):
+            native.return_value.interrupt_time_source='KERNEL32'
             self.assertEqual(worker.main(['--approved-readonly','--environment-check','--environment-prepare-only']),0)
         native.assert_called_once_with();native.return_value.sample.assert_not_called()
         guard.assert_not_called();capture.assert_not_called()

@@ -84,7 +84,11 @@ ENVIRONMENT_API_STEPS = frozenset((
     'EXPORT_WTS_QUERY_SESSION_INFORMATION_W', 'SIGNATURE_WTS_QUERY_SESSION_INFORMATION_W',
     'EXPORT_WTS_FREE_MEMORY', 'SIGNATURE_WTS_FREE_MEMORY',
     'EXPORT_QUERY_INTERRUPT_TIME', 'SIGNATURE_QUERY_INTERRUPT_TIME',
-    'EXPORT_QUERY_UNBIASED_INTERRUPT_TIME', 'SIGNATURE_QUERY_UNBIASED_INTERRUPT_TIME', 'UNKNOWN'))
+    'EXPORT_QUERY_UNBIASED_INTERRUPT_TIME', 'SIGNATURE_QUERY_UNBIASED_INTERRUPT_TIME',
+    'DLL_LOAD_REALTIME_APISET', 'EXPORT_QUERY_INTERRUPT_TIME_APISET',
+    'SIGNATURE_QUERY_INTERRUPT_TIME_APISET', 'UNKNOWN'))
+
+INTERRUPT_TIME_SOURCES = frozenset(('KERNEL32', 'REALTIME_APISET_L1_1_1'))
 
 
 def safe_api_step(value):
@@ -172,7 +176,7 @@ def environment_report(error=None):
 
 
 def validate_environment_report(value):
-    if (type(value) is not dict or not {'schemaVersion', 'code', 'environmentSubreason'} <= set(value) <= {'schemaVersion', 'code', 'environmentSubreason', 'environmentApiStep', 'checkScope'}
+    if (type(value) is not dict or not {'schemaVersion', 'code', 'environmentSubreason'} <= set(value) <= {'schemaVersion', 'code', 'environmentSubreason', 'environmentApiStep', 'checkScope', 'interruptTimeSource'}
             or value['schemaVersion'] != 'environment-check-1'
             or type(value['code']) is not str or value['code'] not in REASONS | {'READY', 'STOPPED'}
             or (value['code'] == 'PAUSE_ENVIRONMENT_UNKNOWN' and
@@ -182,6 +186,9 @@ def validate_environment_report(value):
     if ('environmentApiStep' in value and (value['code'] != 'PAUSE_ENVIRONMENT_UNKNOWN' or value['environmentSubreason'] != 'API_RESOLUTION'
             or type(value['environmentApiStep']) is not str or value['environmentApiStep'] not in ENVIRONMENT_API_STEPS)
             or 'checkScope' in value and (type(value['checkScope']) is not str or value['checkScope'] != 'API_PREPARATION')):
+        raise ValueError('INVALID_ENVIRONMENT_REPORT')
+    if 'interruptTimeSource' in value and (value['code'] != 'READY' or value.get('checkScope') != 'API_PREPARATION'
+            or type(value['interruptTimeSource']) is not str or value['interruptTimeSource'] not in INTERRUPT_TIME_SOURCES):
         raise ValueError('INVALID_ENVIRONMENT_REPORT')
     return value
 

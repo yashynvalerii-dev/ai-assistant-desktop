@@ -35,10 +35,12 @@ def main(argv=None):
             progress('binding', 0)
             if args.environment_prepare_only:
                 from .environment import NativeEnvironment
-                NativeEnvironment()  # Resolve signatures once, never call these native functions.
+                native = NativeEnvironment()  # Resolve only; never call these functions.
             else:
                 EnvironmentGuard().check(force=True)
             result = environment_report()
+            if args.environment_prepare_only:
+                result.update(checkScope='API_PREPARATION', interruptTimeSource=native.interrupt_time_source)
         else:
             from .export import validate_capture
             from .windows import capture
