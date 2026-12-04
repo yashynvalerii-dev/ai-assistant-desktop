@@ -27,9 +27,11 @@ def stop_owned(process):
         fail('OWN_WORKER_CLEANUP_FAILED')
 
 
-def run_capture(expected_exe, context, hwnd=None, timeout=12, popen=subprocess.Popen, context_request=None, environment=None, environment_only=False):
+def run_capture(expected_exe, context, hwnd=None, timeout=12, popen=subprocess.Popen, context_request=None, environment=None, environment_only=False, environment_prepare_only=False):
     if sys.version_info[:3] != (3, 14, 10):
         fail('EXISTING_PYTHON_31410_REQUIRED')
+    if type(environment_prepare_only) is not bool or environment_prepare_only and not environment_only:
+        fail('INVALID_ENVIRONMENT_REQUEST')
     if type(environment_only) is not bool or environment_only and (context_request is not None or hwnd is not None or environment is not None or expected_exe is not None):
         fail('INVALID_ENVIRONMENT_REQUEST')
     module = 'object_repository.context_worker' if context_request is not None else 'object_repository.worker'
@@ -39,6 +41,8 @@ def run_capture(expected_exe, context, hwnd=None, timeout=12, popen=subprocess.P
     if environment_only:
         command = [sys.executable, '-E', '-s', '-B', '-m', 'object_repository.worker',
                    '--approved-readonly', '--environment-check']
+        if environment_prepare_only:
+            command.append('--environment-prepare-only')
     if hwnd is not None:
         command.extend(('--hwnd', str(hwnd)))
     if context_request is not None:

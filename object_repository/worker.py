@@ -12,11 +12,14 @@ def main(argv=None):
     parser.add_argument('--confirm-empty-document', action='store_true')
     parser.add_argument('--expected-exe')
     parser.add_argument('--environment-check', action='store_true')
+    parser.add_argument('--environment-prepare-only', action='store_true')
     parser.add_argument('--hwnd', type=int)
     parser.add_argument('--context', default='main')
     args = parser.parse_args(argv)
     if not args.approved_readonly or sys.version_info[:3] != (3, 14, 10) or (not args.environment_check and (not args.confirm_empty_document or not args.expected_exe)):
         parser.error('Explicit read-only/empty-document approval and existing Python 3.14.10 required')
+    if args.environment_prepare_only and not args.environment_check:
+        parser.error('Preparation-only requires environment-only mode')
     state = ['validation', 0]
     def progress(stage, completed):
         state[:] = [stage, completed]
@@ -30,7 +33,11 @@ def main(argv=None):
             from .environment import EnvironmentGuard
             from .diagnostics import environment_report
             progress('binding', 0)
-            EnvironmentGuard().check(force=True)
+            if args.environment_prepare_only:
+                from .environment import NativeEnvironment
+                NativeEnvironment()  # Resolve signatures once, never call these native functions.
+            else:
+                EnvironmentGuard().check(force=True)
             result = environment_report()
         else:
             from .export import validate_capture

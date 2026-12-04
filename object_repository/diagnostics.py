@@ -76,14 +76,30 @@ ENVIRONMENT_SUBREASONS = frozenset(('API_RESOLUTION', 'WTS_QUERY', 'WTS_SHAPE',
     'CLOCK_QUERY', 'SAMPLE_SHAPE', 'CLOCK_SAMPLE_WINDOW', 'UNKNOWN'))
 
 
+ENVIRONMENT_API_STEPS = frozenset((
+    'CTYPES_IMPORT', 'DLL_LOAD_USER32', 'DLL_LOAD_KERNEL32', 'DLL_LOAD_WTSAPI32',
+    'EXPORT_GET_CURRENT_THREAD_ID', 'SIGNATURE_GET_CURRENT_THREAD_ID',
+    'EXPORT_GET_THREAD_DESKTOP', 'SIGNATURE_GET_THREAD_DESKTOP',
+    'EXPORT_GET_USER_OBJECT_INFORMATION_W', 'SIGNATURE_GET_USER_OBJECT_INFORMATION_W',
+    'EXPORT_WTS_QUERY_SESSION_INFORMATION_W', 'SIGNATURE_WTS_QUERY_SESSION_INFORMATION_W',
+    'EXPORT_WTS_FREE_MEMORY', 'SIGNATURE_WTS_FREE_MEMORY',
+    'EXPORT_QUERY_INTERRUPT_TIME', 'SIGNATURE_QUERY_INTERRUPT_TIME',
+    'EXPORT_QUERY_UNBIASED_INTERRUPT_TIME', 'SIGNATURE_QUERY_UNBIASED_INTERRUPT_TIME', 'UNKNOWN'))
+
+
+def safe_api_step(value):
+    return value if type(value) is str and value in ENVIRONMENT_API_STEPS else 'UNKNOWN'
+
+
 def safe_subreason(value):
     return value if type(value) is str and value in ENVIRONMENT_SUBREASONS else 'UNKNOWN'
 
 
 class EnvironmentPause(ValueError):
-    def __init__(self, subreason='UNKNOWN'):
+    def __init__(self, subreason='UNKNOWN', api_step=None):
         super().__init__('PAUSE_ENVIRONMENT_UNKNOWN')
         self.environment_subreason = safe_subreason(subreason)
+        self.environment_api_step = safe_api_step(api_step) if self.environment_subreason == 'API_RESOLUTION' and api_step is not None else None
 
 
 def reason_for(error):
@@ -107,29 +123,34 @@ def safe_fields(reason, stage, completed):
 
 class CaptureFailure(ValueError):
     """Fixed category with separately validated, bounded IPC fields."""
-    def __init__(self, reason='UNKNOWN_ERROR', stage='unknown', completed=0, environment_subreason=None):
+    def __init__(self, reason='UNKNOWN_ERROR', stage='unknown', completed=0, environment_subreason=None, environment_api_step=None):
         super().__init__('CAPTURE_FAILED')
         self.reason, self.stage, self.completed = safe_fields(reason, stage, completed)
         self.environment_subreason = (safe_subreason(environment_subreason)
             if self.reason == 'PAUSE_ENVIRONMENT_UNKNOWN' and environment_subreason is not None else None)
+        self.environment_api_step = safe_api_step(environment_api_step) if self.environment_subreason == 'API_RESOLUTION' and environment_api_step is not None else None
 
 
 def worker_diagnostic(error, stage, completed):
     reason, stage, completed = safe_fields(reason_for(error), stage, completed)
     suffix = ':' + safe_subreason(error.environment_subreason) if type(error) is EnvironmentPause else ''
+    if type(error) is EnvironmentPause and error.environment_subreason == 'API_RESOLUTION' and error.environment_api_step is not None:
+        suffix += ':' + safe_api_step(error.environment_api_step)
     return f'CAPTURE_FAILED:{reason}:{stage}:{completed}{suffix}\n'
 
 
 def parse_worker_diagnostic(raw):
     # Match the entire bounded stderr, never an accepted prefix before raw text.
     if type(raw) is bytes and len(raw) <= MAX_DIAGNOSTIC_BYTES:
-        match = re.fullmatch(rb'CAPTURE_FAILED:([A-Z_]{1,64}):([a-z_0-9]{1,24}):([0-2])(?::([A-Z_]{1,32}))?\r?\n', raw)
+        match = re.fullmatch(rb'CAPTURE_FAILED:([A-Z_]{1,64}):([a-z_0-9]{1,24}):([0-2])(?::([A-Z_]{1,32})(?::([A-Z0-9_]{1,64}))?)?\r?\n', raw)
         if match:
             reason, stage = (s.decode('ascii') for s in match.groups()[:2])
             if reason in REASONS and stage in STAGES:
                 sub = match[4].decode('ascii') if match[4] else None
                 if sub is None or reason == 'PAUSE_ENVIRONMENT_UNKNOWN' and sub in ENVIRONMENT_SUBREASONS:
-                    return CaptureFailure(reason, stage, int(match[3]), sub)
+                    api_step = match[5].decode('ascii') if match[5] else None
+                    if api_step is None or sub == 'API_RESOLUTION' and api_step in ENVIRONMENT_API_STEPS:
+                        return CaptureFailure(reason, stage, int(match[3]), sub, api_step)
     return CaptureFailure()
 
 
@@ -144,16 +165,23 @@ def environment_report(error=None):
             sub = safe_subreason(error.environment_subreason)
     if code == 'PAUSE_ENVIRONMENT_UNKNOWN' and sub is None:
         sub = 'UNKNOWN'
-    return {'schemaVersion': 'environment-check-1', 'code': code, 'environmentSubreason': sub}
+    result = {'schemaVersion': 'environment-check-1', 'code': code, 'environmentSubreason': sub}
+    if sub == 'API_RESOLUTION' and type(error) in (EnvironmentPause, CaptureFailure) and error.environment_api_step is not None:
+        result['environmentApiStep'] = safe_api_step(error.environment_api_step)
+    return result
 
 
 def validate_environment_report(value):
-    if (type(value) is not dict or set(value) != {'schemaVersion', 'code', 'environmentSubreason'}
+    if (type(value) is not dict or not {'schemaVersion', 'code', 'environmentSubreason'} <= set(value) <= {'schemaVersion', 'code', 'environmentSubreason', 'environmentApiStep', 'checkScope'}
             or value['schemaVersion'] != 'environment-check-1'
             or type(value['code']) is not str or value['code'] not in REASONS | {'READY', 'STOPPED'}
             or (value['code'] == 'PAUSE_ENVIRONMENT_UNKNOWN' and
                 (type(value['environmentSubreason']) is not str or value['environmentSubreason'] not in ENVIRONMENT_SUBREASONS))
             or value['code'] != 'PAUSE_ENVIRONMENT_UNKNOWN' and value['environmentSubreason'] is not None):
+        raise ValueError('INVALID_ENVIRONMENT_REPORT')
+    if ('environmentApiStep' in value and (value['code'] != 'PAUSE_ENVIRONMENT_UNKNOWN' or value['environmentSubreason'] != 'API_RESOLUTION'
+            or type(value['environmentApiStep']) is not str or value['environmentApiStep'] not in ENVIRONMENT_API_STEPS)
+            or 'checkScope' in value and (type(value['checkScope']) is not str or value['checkScope'] != 'API_PREPARATION')):
         raise ValueError('INVALID_ENVIRONMENT_REPORT')
     return value
 
