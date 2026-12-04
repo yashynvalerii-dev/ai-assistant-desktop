@@ -4,12 +4,14 @@ import hashlib
 import re
 import unicodedata
 
-from .data import dump, fail, label, snapshot
+from .data import IDENTIFIER, SENSITIVE, dump, fail, label, snapshot
 
-SEMANTIC_VERSION = '0.2.0'
+SEMANTIC_VERSION = '0.2.1'
 MAX_CONTEXTS = 16
 MAX_VISITS = 32
 NAME_TYPES = {'MenuItem', 'MenuBar', 'Button', 'CheckBox', 'RadioButton', 'Text'}
+VIEW_NAME_TYPES = {'TabItem', 'Group', 'ListItem', 'SplitButton'}
+ALL_NAME_TYPES = NAME_TYPES | VIEW_NAME_TYPES
 STATUSES = {'not_requested', 'approved', 'unapproved', 'private_excluded', 'unavailable'}
 KEY = re.compile(r'(?:(?:Ctrl|Control|Alt|Shift|Win)\+)*(?:[^\W_]|[+\-.,=/]|F(?:[1-9]|1[0-9]|2[0-4])|Enter|Delete|Insert|Backspace|Tab|Space|Home|End|PageUp|PageDown|Left|Right|Up|Down)\Z', re.UNICODE)
 
@@ -70,9 +72,9 @@ def validate_policy(policy):
     fields = {'kind', 'parent', 'trigger', 'returnTo', 'relationConfirmed', 'staticContextConfirmed', 'rootClass', 'nameRules'}
     for key, context in contexts.items():
         label(key)
-        if type(context) is not dict or set(context) != fields:
+        if type(context) is not dict or set(context) != (fields | {'viewRoot'} if context.get('kind') == 'view' else fields):
             fail('INVALID_CONTEXT')
-        if context['kind'] not in ('main', 'menu', 'dialog') or type(context['rootClass']) is not str or not 1 <= len(context['rootClass']) <= 100:
+        if context['kind'] not in ('main', 'menu', 'dialog', 'view') or type(context['rootClass']) is not str or not 1 <= len(context['rootClass']) <= 100:
             fail('INVALID_CONTEXT_KIND')
         if context['relationConfirmed'] is not True or type(context['staticContextConfirmed']) is not bool:
             fail('HUMAN_CONTEXT_CONFIRMATION_REQUIRED')
@@ -84,6 +86,10 @@ def validate_policy(policy):
                 fail('MAIN_RELATION_INVALID')
         elif context['parent'] not in contexts or context['returnTo'] not in contexts or context['trigger'] is None:
             fail('CONTEXT_RELATION_MISSING')
+        if context['kind'] == 'view':
+            root = context['viewRoot']
+            if root is not None:
+                validate_exact_selector(root, {'Group', 'Pane', 'ToolBar', 'Tab'})
         rules = context['nameRules']
         if type(rules) is not list or len(rules) > 64:
             fail('RULE_LIMIT')
@@ -93,7 +99,7 @@ def validate_policy(policy):
             sel = rule['selector']
             if type(sel) is not dict or set(sel) != {'type', 'automationId', 'className', 'parentType', 'parentAutomationId', 'directChildrenOnly'}:
                 fail('INVALID_NAME_SELECTOR')
-            if sel['type'] not in NAME_TYPES or type(sel['directChildrenOnly']) is not bool:
+            if sel['type'] not in ALL_NAME_TYPES or type(sel['directChildrenOnly']) is not bool:
                 fail('UNSAFE_NAME_TYPE')
             for f in ('automationId', 'className', 'parentType', 'parentAutomationId'):
                 if sel[f] is not None and (type(sel[f]) is not str or len(sel[f]) > 200):
@@ -101,6 +107,12 @@ def validate_policy(policy):
             for f in ('meaningConfirmed', 'underscoreAccelerators', 'readShortcut', 'staticLabelConfirmed', 'noDynamicCommandsConfirmed'):
                 if type(rule[f]) is not bool:
                     fail('INVALID_NAME_CONFIRMATION')
+            if sel['type'] in VIEW_NAME_TYPES and context['kind'] != 'view':
+                fail('VIEW_ONLY_NAME_TYPE')
+            if context['kind'] == 'view':
+                if context['viewRoot'] is None or not rule['staticLabelConfirmed']:
+                    fail('VIEW_STATIC_SCOPE_UNPROVEN')
+                validate_exact_selector(sel, ALL_NAME_TYPES)
             if not context['staticContextConfirmed']:
                 fail('STATIC_CONTEXT_REQUIRED_FOR_NAMES')
             if sel['type'] == 'Text' and (not rule['staticLabelConfirmed'] or not sel['automationId']):
@@ -122,7 +134,57 @@ def validate_policy(policy):
                 fail('CONTEXT_PARENT_CYCLE')
             chain.add(current)
             current = contexts[current]['parent']
+    for context in contexts.values():
+        if context['kind'] == 'view':
+            if (contexts[context['parent']]['kind'] not in ('main', 'view')
+                    or context['rootClass'] != next(c['rootClass'] for c in contexts.values() if c['kind'] == 'main')):
+                fail('VIEW_MAIN_RELATION_REQUIRED')
     return policy
+
+
+def validate_exact_selector(sel, types):
+    fields = {'type', 'automationId', 'className', 'parentType', 'parentAutomationId', 'directChildrenOnly'}
+    if (type(sel) is not dict or set(sel) != fields or type(sel['type']) is not str or sel['type'] not in types
+            or type(sel['directChildrenOnly']) is not bool
+            or any(type(sel[f]) is not str or len(sel[f]) > 200 for f in ('automationId', 'className', 'parentType', 'parentAutomationId'))
+            or not sel['automationId'] or not sel['parentType'] or not sel['parentAutomationId']
+            or any(not IDENTIFIER.fullmatch(sel[f]) or SENSITIVE.search(sel[f])
+                   for f in ('automationId', 'className', 'parentType', 'parentAutomationId'))):
+        fail('EXACT_STATIC_SELECTOR_REQUIRED')
+
+
+def selector_matches(sel, node, ancestors):
+    parent = ancestors[-1] if ancestors else None
+    return (not (sel['directChildrenOnly'] and len(ancestors) != 1)
+            and all(sel[f] is None or sel[f] == node[f] for f in ('type', 'automationId', 'className'))
+            and all(sel[f] is None or parent is not None and sel[f] == parent[g]
+                    for f, g in (('parentType', 'type'), ('parentAutomationId', 'automationId'))))
+
+
+def view_scope(node, ancestors, spec):
+    root = spec['viewRoot']
+    chain = ancestors + (node,)
+    return root is not None and any(selector_matches(root, item, chain[:i]) for i, item in enumerate(chain))
+
+
+def validate_view(snapshot, coverage, spec):
+    if coverage['truncated'] or coverage['excludedPasswordBranches']:
+        fail('VIEW_CONTEXT_INCOMPLETE')
+    stack = [(snapshot['windows'][0]['elements'][0], ())]
+    matches = []
+    while stack:
+        node, ancestors = stack.pop()
+        if node.get('childrenHidden'):
+            fail('VIEW_CONTEXT_INCOMPLETE')
+        if spec['viewRoot'] is not None and selector_matches(spec['viewRoot'], node, ancestors):
+            matches.append((node, ancestors))
+        stack.extend((c, ancestors + (node,)) for c in node['children'])
+    if spec['viewRoot'] is not None:
+        if len(matches) != 1:
+            fail('VIEW_ROOT_NOT_UNIQUE_OR_MISSING')
+        node, ancestors = matches[0]
+        if not node['isEnabled'] or any(n['isOffscreen'] for n in ancestors + (node,)):
+            fail('VIEW_ROOT_NOT_VISIBLE')
 
 
 def empty_label(status='not_requested'):
@@ -131,23 +193,15 @@ def empty_label(status='not_requested'):
 
 
 def matching_rules(node, ancestors, context):
-    parent = ancestors[-1] if ancestors else None
-    matching = []
-    for rule in context['nameRules']:
-        sel = rule['selector']
-        if sel['directChildrenOnly'] and len(ancestors) != 1:
-            continue
-        if any(sel[f] is not None and sel[f] != node[f] for f in ('type', 'automationId', 'className')):
-            continue
-        if any(sel[f] is not None and (parent is None or sel[f] != parent[g])
-               for f, g in (('parentType', 'type'), ('parentAutomationId', 'automationId'))):
-            continue
-        matching.append(rule)
-    return matching
+    return [r for r in context['nameRules'] if selector_matches(r['selector'], node, ancestors)]
 
 
 def read_label(provider, control, node, ancestors, context):
-    if node['type'] not in NAME_TYPES or node['isOffscreen']:
+    if node['type'] not in ALL_NAME_TYPES or node['isOffscreen']:
+        return empty_label()
+    if node['type'] in VIEW_NAME_TYPES and context['kind'] != 'view':
+        return empty_label()
+    if context['kind'] == 'view' and (not view_scope(node, ancestors, context) or any(a['isOffscreen'] for a in ancestors)):
         return empty_label()
     if any(a.get('label', {}).get('status') in ('unapproved', 'private_excluded', 'unavailable') for a in ancestors):
         return empty_label('unapproved')
@@ -200,10 +254,12 @@ def projection(data):
 def validate_visit(value):
     fields = {'schemaVersion', 'contextId', 'context', 'application', 'snapshot', 'coverage',
               'visitId', 'sessionId', 'reopenedConfirmed', 'policySha256', 'scannerVersion'}
-    if type(value) is not dict or set(value) != fields or value['schemaVersion'] != 'context-visit-1':
+    if type(value) is not dict or set(value) not in (fields, fields | {'purpose'}) or value['schemaVersion'] != 'context-visit-1':
         fail('UNSUPPORTED_VISIT_SCHEMA')
+    if 'purpose' in value and value['purpose'] != 'preliminary':
+        fail('INVALID_VISIT_PURPOSE')
     label(value['contextId'])
-    if value['scannerVersion'] != SEMANTIC_VERSION or type(value['reopenedConfirmed']) is not bool:
+    if value['scannerVersion'] not in ('0.2.0', SEMANTIC_VERSION) or type(value['reopenedConfirmed']) is not bool:
         fail('INVALID_VISIT_EVIDENCE')
     if (any(type(value[k]) is not str for k in ('visitId', 'sessionId', 'policySha256'))
             or not re.fullmatch(r'[0-9a-f]{32}', value['visitId']) or not re.fullmatch(r'[0-9a-f]{32}', value['sessionId'])
@@ -223,6 +279,12 @@ def validate_visit(value):
                       'tools': {'scannerVersion': '0.1.0', 'backend': 'offline-projection', 'backendVersion': 'unknown'}})
     if value['policySha256'] != policy_hash({'schemaVersion': 'label-policy-1', 'contexts': value['context']['policyContexts']}):
         fail('POLICY_HASH_MISMATCH')
+    if value.get('purpose') == 'preliminary' and any(c['nameRules'] for c in value['context']['policyContexts'].values()):
+        fail('PRELIMINARY_MUST_DENY_NAMES')
+    if policy_context['kind'] == 'view':
+        if policy_context['viewRoot'] is None and value.get('purpose') != 'preliminary':
+            fail('VIEW_ROOT_REQUIRED_FOR_FINAL')
+        validate_view(value['snapshot'], value['coverage'], policy_context)
     stack = [(value['snapshot']['windows'][0]['elements'][0], ())]
     approved = {name for rule in policy_context['nameRules'] for name in rule['allowedNames']}
     while stack:
@@ -233,7 +295,7 @@ def validate_visit(value):
         if type(evidence['meaningConfirmed']) is not bool:
             fail('INVALID_MEANING_EVIDENCE')
         if evidence['status'] == 'approved':
-            if node['type'] not in NAME_TYPES or evidence['observedName'] not in approved:
+            if node['type'] not in ALL_NAME_TYPES or evidence['observedName'] not in approved:
                 fail('UNAPPROVED_EXPORTED_LABEL')
             if not static_string(evidence['observedName']) or not static_string(evidence['authorName']):
                 fail('PRIVATE_LABEL')

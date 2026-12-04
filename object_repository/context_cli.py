@@ -45,6 +45,8 @@ def main(argv=None):
     bind = sub.add_parser('bind', help='Pin one manually activated main window; no UIA scan')
     bind.add_argument('--expected-exe', type=Path, required=True)
     bind.add_argument('--out', type=Path, required=True)
+    bind.add_argument('--preliminary-budget', type=int, choices=range(17), default=0)
+    bind.add_argument('--expected-version')
     cap = sub.add_parser('capture', help='One visit; repeat after manual context reopen')
     cap.add_argument('--session', type=Path, required=True)
     cap.add_argument('--policy', type=Path, required=True)
@@ -52,6 +54,7 @@ def main(argv=None):
     cap.add_argument('--confirm-context', action='store_true')
     cap.add_argument('--approved-static-names', action='store_true')
     cap.add_argument('--confirm-reopened', action='store_true')
+    cap.add_argument('--preliminary', action='store_true', help='Separate structural-only budget; never export as final evidence')
     select = cap.add_mutually_exclusive_group(required=True)
     select.add_argument('--foreground', action='store_true')
     select.add_argument('--owned-popup', action='store_true')
@@ -98,13 +101,15 @@ def main(argv=None):
                 policy = validate_policy(read_json(args.policy))
                 if args.context not in policy['contexts']:
                     raise ValueError('CONTEXT_NOT_IN_POLICY')
+                if args.op == 'capture' and args.preliminary and any(c['nameRules'] for c in policy['contexts'].values()):
+                    raise ValueError('PRELIMINARY_MUST_DENY_NAMES')
                 from .contexts import validate_session
                 session = validate_session(read_json(args.session))
             print(f'Wait {args.delay}s: manually activate the declared empty context; Ctrl+C stops.', flush=True)
             time.sleep(args.delay)
             if args.op == 'bind':
                 from .contexts import create_session
-                session = create_session(args.expected_exe)
+                session = create_session(args.expected_exe, args.preliminary_budget, args.expected_version)
                 args.out.parent.mkdir(parents=True, exist_ok=True)
                 with args.out.open('xb') as stream:
                     stream.write(dump(session))
@@ -115,11 +120,12 @@ def main(argv=None):
             else:
                 from .supervisor import run_capture
                 from .contexts import reserve_visit
-                with reserve_visit(args.session) as session:
+                with reserve_visit(args.session, context=args.context, preliminary=args.preliminary,
+                                   reopened=args.confirm_reopened, policy_sha256=policy_hash(policy)) as session:
                     value = run_capture(session['expectedExe'], args.context, args.hwnd,
                         context_request={'session': args.session.resolve(), 'policy': args.policy.resolve(),
                                          'policySha256': policy_hash(policy),
-                                         'ownedPopup': args.owned_popup, 'reopened': args.confirm_reopened})
+                                         'ownedPopup': args.owned_popup, 'reopened': args.confirm_reopened, 'preliminary': args.preliminary})
                 review = review_visit(value)
                 args.out.mkdir(parents=True, exist_ok=False)
                 (args.out / 'capture.json').write_bytes(dump(value))

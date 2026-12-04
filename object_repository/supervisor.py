@@ -36,13 +36,17 @@ def run_capture(expected_exe, context, hwnd=None, timeout=12, popen=subprocess.P
     if hwnd is not None:
         command.extend(('--hwnd', str(hwnd)))
     if context_request is not None:
-        if (set(context_request) != {'session', 'policy', 'policySha256', 'ownedPopup', 'reopened'}
+        if (set(context_request) not in ({'session', 'policy', 'policySha256', 'ownedPopup', 'reopened'},
+                                            {'session', 'policy', 'policySha256', 'ownedPopup', 'reopened', 'preliminary'})
+                or type(context_request.get('preliminary', False)) is not bool
                 or any(type(context_request[f]) is not bool for f in ('ownedPopup', 'reopened'))
                 or type(context_request['policySha256']) is not str
                 or not re.fullmatch(r'[a-f0-9]{64}', context_request['policySha256'])):
             fail('INVALID_CONTEXT_REQUEST')
         command.extend(('--session', str(context_request['session']), '--policy', str(context_request['policy']),
                         '--policy-sha256', context_request['policySha256'], '--approved-static-names'))
+        if context_request.get('preliminary', False):
+            command.append('--preliminary')
         if context_request['ownedPopup']:
             command.append('--owned-popup')
         if context_request['reopened']:
