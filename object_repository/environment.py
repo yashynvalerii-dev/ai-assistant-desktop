@@ -8,6 +8,10 @@ from .data import fail
 from .diagnostics import EnvironmentPause
 
 
+REALTIME_APISET = 'api-ms-win-core-realtime-l1-1-1.dll'
+CLOCK_UNWRITTEN = (1 << 64) - 1
+
+
 class NativeEnvironment:
     def __init__(self):
         try:
@@ -31,10 +35,26 @@ class NativeEnvironment:
             'EXPORT_WTS_QUERY_SESSION_INFORMATION_W', 'SIGNATURE_WTS_QUERY_SESSION_INFORMATION_W')
         self.free = self.prepare(wts, 'WTSFreeMemory', lambda: ([c.c_void_p],None),
             'EXPORT_WTS_FREE_MEMORY', 'SIGNATURE_WTS_FREE_MEMORY')
-        self.biased = self.prepare(kernel, 'QueryInterruptTime', lambda: ([c.POINTER(c.c_ulonglong)],None),
-            'EXPORT_QUERY_INTERRUPT_TIME', 'SIGNATURE_QUERY_INTERRUPT_TIME')
+        self.biased, self.interrupt_time_source = self.prepare_interrupt_time(c, kernel)
         self.unbiased = self.prepare(kernel, 'QueryUnbiasedInterruptTime', lambda: ([c.POINTER(c.c_ulonglong)],w.BOOL),
             'EXPORT_QUERY_UNBIASED_INTERRUPT_TIME', 'SIGNATURE_QUERY_UNBIASED_INTERRUPT_TIME')
+
+    @classmethod
+    def prepare_interrupt_time(cls, c, kernel):
+        signature = lambda: ([c.POINTER(c.c_ulonglong)],None)
+        try:
+            fn = cls.prepare(kernel, 'QueryInterruptTime', signature,
+                'EXPORT_QUERY_INTERRUPT_TIME', 'SIGNATURE_QUERY_INTERRUPT_TIME')
+            return fn, 'KERNEL32'
+        except EnvironmentPause as error:
+            # Only a missing/noncallable primary export allows the one documented
+            # alternate. Signature/type/setup errors are never bypassed.
+            if error.environment_api_step != 'EXPORT_QUERY_INTERRUPT_TIME':
+                raise
+        contract = cls.load(c, REALTIME_APISET, 'DLL_LOAD_REALTIME_APISET')
+        fn = cls.prepare(contract, 'QueryInterruptTime', signature,
+            'EXPORT_QUERY_INTERRUPT_TIME_APISET', 'SIGNATURE_QUERY_INTERRUPT_TIME_APISET')
+        return fn, 'REALTIME_APISET_L1_1_1'
 
     @staticmethod
     def load(c, name, step):
@@ -101,10 +121,17 @@ class NativeEnvironment:
             raise EnvironmentPause('DESKTOP_IO_QUERY')
         if needed.value != c.sizeof(receiving):
             raise EnvironmentPause('DESKTOP_IO_SHAPE')
-        a,b,d = c.c_ulonglong(),c.c_ulonglong(),c.c_ulonglong()
-        if not self.call('CLOCK_QUERY',self.unbiased,c.byref(a)): raise EnvironmentPause('CLOCK_QUERY')
+        a,b,d = (c.c_ulonglong(CLOCK_UNWRITTEN) for _ in range(3))
+        if not self.call('CLOCK_QUERY',self.unbiased,c.byref(a)) or a.value == CLOCK_UNWRITTEN:
+            raise EnvironmentPause('CLOCK_QUERY')
         self.call('CLOCK_QUERY',self.biased,c.byref(b)) # VOID return, never interpret as BOOL
-        if not self.call('CLOCK_QUERY',self.unbiased,c.byref(d)): raise EnvironmentPause('CLOCK_QUERY')
+        if b.value == CLOCK_UNWRITTEN: raise EnvironmentPause('CLOCK_QUERY')
+        if not self.call('CLOCK_QUERY',self.unbiased,c.byref(d)) or d.value == CLOCK_UNWRITTEN:
+            raise EnvironmentPause('CLOCK_QUERY')
+        if a.value == b.value == d.value == 0:
+            raise EnvironmentPause('CLOCK_QUERY')
+        if b.value < a.value or d.value < a.value:
+            raise EnvironmentPause('CLOCK_SAMPLE_WINDOW')
         return {'active':active,'inputDesktop':bool(receiving.value),
                 'unbiasedBefore':a.value,'biased':b.value,'unbiasedAfter':d.value}
 
