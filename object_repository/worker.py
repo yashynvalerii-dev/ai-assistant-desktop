@@ -3,7 +3,7 @@ import argparse
 import sys
 
 from .data import MAX_TOTAL, dump, label
-from calculator_tutor.worker import safe_error_code
+from .diagnostics import worker_diagnostic
 
 
 def main(argv=None):
@@ -33,7 +33,7 @@ def main(argv=None):
         return 0
     except Exception as error:
         # Never expose native provider errors, titles, handles or private paths.
-        sys.stderr.write(f'CAPTURE_FAILED:{safe_error_code(error)}:{state[0]}:{state[1]}\n')
+        sys.stderr.write(worker_diagnostic(error, *state))
         return 2
 
 

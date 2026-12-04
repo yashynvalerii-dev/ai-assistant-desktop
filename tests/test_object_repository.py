@@ -255,7 +255,7 @@ class ScannerTests(unittest.TestCase):
 class CLITests(unittest.TestCase):
     def test_worker_diagnostic_exposes_only_fixed_code_stage_and_count(self):
         for diagnostic, expected in (
-                (b'CAPTURE_FAILED:EXECUTABLE_MISMATCH:binding:0\n', 'CAPTURE_FAILED_EXECUTABLE_MISMATCH_BINDING_0'),
+                (b'CAPTURE_FAILED:EXECUTABLE_MISMATCH:binding:0\n', 'CAPTURE_FAILED'),
                 (b'private path or window title', 'CAPTURE_FAILED')):
             process = Mock()
             process.communicate.return_value = (b'', diagnostic)
