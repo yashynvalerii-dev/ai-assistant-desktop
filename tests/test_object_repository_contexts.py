@@ -17,6 +17,7 @@ from object_repository.context_export import export_contexts, verify_context_exp
 from object_repository.contexts import ContextBinding, SemanticProvider, owner_chain, reserve_visit, validate_session
 from object_repository.data import PATTERNS, dump
 from object_repository import supervisor
+from object_repository import context_export
 from object_repository.export import export_capture
 from object_repository.scan import collect
 from object_repository.semantics import (empty_label, normalize_name, policy_hash, read_label,
@@ -208,6 +209,22 @@ class OwnershipTests(unittest.TestCase):
 
 
 class MergeTests(unittest.TestCase):
+    def test_hash_collision_does_not_merge_different_approved_commands(self):
+        plan = policy()
+        plan['contexts']['main']['nameRules'] = [rule(('&One', '&Two'))]
+        root = dict(node('root', [dict(node('MenuBar', [dict(node(''), type='MenuItem', testName=n) for n in ('&One', '&Two')]), type='MenuBar')]), type='Window')
+        visits = [visit(plan, 1, copy.deepcopy(root)), visit(plan, 2, copy.deepcopy(root))]
+        original = hashlib.sha256
+        def colliding(raw):
+            if raw.startswith(b'{'):
+                value = json.loads(raw)
+                if value.get('locatorVersion') == 1 and value.get('type') == 'MenuItem':
+                    return SimpleNamespace(hexdigest=lambda: '0' * 64)
+            return original(raw)
+        with tempfile.TemporaryDirectory() as temp, patch.object(context_export, 'hashlib', SimpleNamespace(sha256=colliding)):
+            with self.assertRaisesRegex(ValueError, 'SEMANTIC_KEY_COLLISION'):
+                self.export(Path(temp), plan, visits)
+
     def test_five_menus_disambiguate_by_approved_names_not_index(self):
         plan = policy()
         names = [f'&Command{i}' for i in range(5)]  # Explicitly synthetic captions.

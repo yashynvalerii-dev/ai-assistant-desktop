@@ -100,8 +100,8 @@ def export_contexts(visits, policy, out, baseline_dir=None, reviewed=False, unsu
             row = objects.setdefault(object_id, {'legacyStructuralKey': legacy_key, 'context': context_id, 'type': node['type'],
                 'locator': None if blocked else locator, 'label': evidence, 'counts': {}, 'states': {},
                 'labelObservations': [], 'patternObservations': [], 'reasons': ['UNAPPROVED_SELF_OR_ANCESTOR'] if blocked else [],
-                'actionTested': False})
-            if row['legacyStructuralKey'] != legacy_key:
+                '_signature': locator, 'actionTested': False})
+            if row['legacyStructuralKey'] != legacy_key or row['_signature'] != locator:
                 fail('SEMANTIC_KEY_COLLISION')
             row['counts'][page] = row['counts'].get(page, 0) + 1
             row['states'].setdefault(page, []).append({'enabled': node['isEnabled'], 'visible': not node['isOffscreen']})
@@ -133,6 +133,7 @@ def export_contexts(visits, policy, out, baseline_dir=None, reviewed=False, unsu
             row['patterns'][name] = {'available': available, 'evidence': 'observed' if available is not None else 'unknown', 'actionTested': False}
         row.pop('patternObservations')
         row.pop('labelObservations')
+        row.pop('_signature')
     baseline = {'status': 'not_supplied'}
     if baseline_dir is not None:
         verify_export(baseline_dir)
