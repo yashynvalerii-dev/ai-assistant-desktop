@@ -45,3 +45,10 @@
 Рассмотреть рекомендацию и выдать отдельное задание на адаптацию: сначала Canvas внутри тестового tkinter-окна, ручной переход между шагами, видимый СТОП, без TTS, сети, subprocess, реального ввода и Resolve. Отдельный прозрачный overlay — после проверки остановки и с контролем выбранного окна. Подробные критерии приёмки приведены в аудите.
 
 Установки, системные изменения, настройки MCP, скриншоты и управление мышью в T-001 не выполнялись. Автоматический мост из отдельного чата ChatGPT на ПК не реализован.
+
+
+## T006 / Issue #13 — переносимый Calculator MVP, 2026-12-05
+
+Офлайн-срез реализован в отдельной ветке `codex/t-006-portable-lesson`, зависимость PR #15/head8c649ae7 (T006/PR #12 и OR0.3/PR #14–15). Paint PR #18–24 не изменены. Исходный Lesson_Validator_Kit расширен evidence-bound OR0.3 проверкой через общий Builder, существующие LessonSession/Engine/Executor параметризованы immutable lesson plan; новый Runner не создавался. JSON0.2 урока, typed display equality14 VERIFIED/NOT_VERIFIED/UNKNOWN, manual отдельно от mastery, тот же Journal JSONL/checkpoint/Stop. Подробности и файлы: [docs/T006_PORTABLE_LESSON_MVP.md](../../docs/T006_PORTABLE_LESSON_MVP.md).
+
+Статус BLOCKED_REAL_PASSPORT / SYNTHETIC_ONLY: reviewed OR Calculator не найден среди результатов проекта; новый native portable путь не включён, legacy панель/IPC сохранены. Python3.12.4:182 теста,181 pass,1 native test excluded; Python3.14.10 portable subset41/41. tkinter в существующей 3.14 отсутствует, установки не выполнялись. Контрольная точка — review отдельного PR. Точный коммит доставки определяется историей файла. GUI/UIA/EnvironmentGuard/Paint/foreground/установки/merge не выполнялись; локальные исходные материалы сохранены.

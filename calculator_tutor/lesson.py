@@ -1,6 +1,30 @@
 """Fixed, reviewed one-action lesson; no executable lesson files."""
 from dataclasses import dataclass
 import re
+from enum import Enum
+import uuid
+
+
+class VerificationStatus(str, Enum):
+    VERIFIED = 'VERIFIED'
+    NOT_VERIFIED = 'NOT_VERIFIED'
+    UNKNOWN = 'UNKNOWN'
+
+
+@dataclass(frozen=True)
+class ResultCheck:
+    kind: str
+    expected: str | None = None
+    target_key: str | None = None
+
+
+@dataclass(frozen=True)
+class ResultObservation:
+    display: str | None
+    captured: float
+    scope_verified: bool
+    evidence_origin: str
+    target_key: str = ''
 
 
 @dataclass(frozen=True)
@@ -11,6 +35,10 @@ class Step:
     restore: str
     before: tuple[str, str] | None
     after: tuple[str, str]
+    step_id: str = ''
+    target_key: str = ''
+    context: str = 'main'
+    result_check: ResultCheck | None = None
 
 
 STEPS = (
@@ -57,8 +85,17 @@ def normalize_state(display, expression):
 
 
 class LessonSession:
-    def __init__(self, start_index=0):
-        if type(start_index) is not int or not 0 <= start_index < len(STEPS):
+    def __init__(self, start_index=0, plan=None):
+        if plan is not None:
+            from .portable import LessonPlan
+            if type(plan) is not LessonPlan or not plan.validated:
+                raise ValueError('VALIDATED_LESSON_REQUIRED')
+        self.session_id = uuid.uuid4().hex
+        self.plan = plan
+        self.steps = plan.steps if plan is not None else STEPS
+        self.verification_status = VerificationStatus.UNKNOWN
+        self.manual_confirmed = False
+        if type(start_index) is not int or not 0 <= start_index < len(self.steps):
             raise ValueError('INVALID_START_STEP')
         self.index = start_index
         self.phase = 'unbound'
@@ -68,10 +105,10 @@ class LessonSession:
 
     @property
     def step(self):
-        return STEPS[self.index]
+        return self.steps[self.index]
 
     def view(self):
-        return dict(index=self.index, total=len(STEPS), phase=self.phase, mode=self.mode,
+        return dict(index=self.index, total=len(self.steps), phase=self.phase, mode=self.mode,
                     title=self.step.label, explanation=self.step.explanation,
                     restore=self.step.restore, checked=self.checked, message=self.message)
 
@@ -107,17 +144,19 @@ class LessonSession:
         if mode == 'practice' and self.phase not in ('demonstrated', 'practice'):
             raise ValueError('DEMONSTRATION_REQUIRED')
         self.mode, self.phase, self.checked = mode, 'restore', None
+        self.verification_status, self.manual_confirmed = VerificationStatus.UNKNOWN, False
         self.message = 'Восстановите состояние по инструкции. Автоматического восстановления нет.'
 
     def next(self, confirmed):
         # confirmed is the explicit request to navigate, not a claim of mastery.
         if self.phase != 'practice' or confirmed is not True or self.checked is False:
             raise ValueError('PRACTICE_CONFIRMATION_REQUIRED')
-        if self.index == len(STEPS) - 1:
+        if self.index == len(self.steps) - 1:
             self.phase = 'complete'
             self.message = 'Проход урока завершён. Проверенные результаты отмечены в списке шагов.'
         else:
             self.index += 1
+            self.verification_status, self.manual_confirmed = VerificationStatus.UNKNOWN, False
             self.phase, self.mode, self.checked = 'restore', 'demo', None
             self.message = 'Следующий шаг выбран вручную. Подготовьте его исходное состояние.'
 
