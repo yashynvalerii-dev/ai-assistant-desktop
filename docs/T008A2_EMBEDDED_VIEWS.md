@@ -22,7 +22,7 @@
 
 16 контекстов: main; home; view-tab; menu-select/rotate/brushes; gallery-shapes; menu-size/outline/fill; dialog-colors/resize/properties/about; menu-file; submenu-safe. Quick Access и Text Tools, требующие другого/изменяющего состояние scope, в эту фиксированную версию не включены. Владелец вручную открывает/закрывает; automatic Invoke/ExpandCollapse/ввод/рисование запрещены.
 
-Сейчас файл **только структурный, все nameRules=[]**, viewRoot=null. MSPaintApp и #32770 — кандидаты rootClass, не новые live observations. relationConfirmed фиксирует предложенные ручные parent/trigger/return для review, не наблюдённый переход или разрешение на GUI. Прежние RU/EN ресурсные candidates сохранены локально; resource IDs нельзя подставлять вместо UIA AutomationIds. Версия mspaint.exe10.0.19041.1 взята из прежней офлайн-подготовки; mismatch блокирует сбор.
+Сейчас файл **только структурный, все nameRules=[]**, viewRoot=null. MSPaintApp и #32770 — кандидаты rootClass, не новые live observations. relationConfirmed фиксирует предложенные ручные parent/trigger/return для review, не наблюдённый переход или разрешение на GUI. Прежние RU/EN ресурсные candidates сохранены локально; resource IDs нельзя подставлять вместо UIA AutomationIds. Для повторного preliminary испытания 2026-12-04 архитектор и владелец подтвердили fixed binary version `10.0.19041.746` (VS_FIXEDFILEINFO FileVersionMS/LS). Отображаемая строка VersionInfo.FileVersion остаётся `10.0.19041.1 (WinBuild.160101.0800)` и не используется как version pin. Перед bind повторно проверяются файл и фиксированная версия; mismatch блокирует сбор. Разрешена только предварительная структурная фаза с нулевыми nameRules, до16 попыток; final остаётся запрещённым до отдельного согласования.
 
 На preliminary viewRoot=null позволяет только human-declared structural evidence. На final такой view **отклоняется**, даже без Name: нельзя выдать ещё один main snapshot за исследованную панель. После preliminary локально требуется exact unique visible anchor/parent и точные статические правила; не найденный anchor/динамическая палитра/пустой ID => unsupported/NAME_SCOPE_UNPROVEN, никаких выдуманных selectors. File/recent paths Names всегда выключены. Холст — только структурный объект и availability; пиксели/Value/Text/рисование не читаются/не проверяются. Names кнопок безопасных owned dialog по старому механизму тоже требуют отдельного точного static proof; в предложенном файле они выключены.
 
@@ -38,7 +38,7 @@
 $py = '..\T-004\.venv\Scripts\python.exe'
 $policy = 'examples\paint_research_policy.json'
 python -B -m object_repository.context_cli policy-check $policy
-& $py -B -m object_repository.context_cli bind --approved-readonly --confirm-empty-document --expected-exe "$env:WINDIR\System32\mspaint.exe" --expected-version 10.0.19041.1 --preliminary-budget 16 --delay 10 --out '.local\paint-session-01.json'
+& $py -B -m object_repository.context_cli bind --approved-readonly --confirm-empty-document --expected-exe "$env:WINDIR\System32\mspaint.exe" --expected-version 10.0.19041.746 --preliminary-budget 16 --delay 10 --out '.local\paint-session-01.json'
 & $py -B -m object_repository.context_cli capture --session '.local\paint-session-01.json' --policy $policy --context main --foreground --confirm-context --approved-readonly --approved-static-names --confirm-empty-document --preliminary --delay 10 --out '.local\paint-prep\main'
 ```
 

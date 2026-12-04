@@ -148,8 +148,8 @@ def main(argv=None):
         print('STOPPED', file=sys.stderr)
         return 130
     except Exception as error:
-        from calculator_tutor.worker import safe_error_code
-        print(safe_error_code(error), file=sys.stderr)
+        from .diagnostics import format_error
+        print(format_error(error), file=sys.stderr)
         return 2
 
 

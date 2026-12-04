@@ -40,7 +40,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if args.operation == 'capture':
         if not args.approved_readonly or not args.confirm_empty_document:
-            parser.error('Нужно отдельное разрешение владельца на read-only выбранного пустого учебного окна')
+            parser.error('РќСѓР¶РЅРѕ РѕС‚РґРµР»СЊРЅРѕРµ СЂР°Р·СЂРµС€РµРЅРёРµ РІР»Р°РґРµР»СЊС†Р° РЅР° read-only РІС‹Р±СЂР°РЅРЅРѕРіРѕ РїСѓСЃС‚РѕРіРѕ СѓС‡РµР±РЅРѕРіРѕ РѕРєРЅР°')
         if args.hwnd is not None and not 0 < args.hwnd < 2**64:
             parser.error('Invalid explicit HWND')
         if args.out.exists():
@@ -52,8 +52,8 @@ def main(argv=None):
                 # Imported only after flags/selection validate. No activation/listing.
                 from .supervisor import run_capture
                 if sys.version_info[:3] != (3, 14, 10):
-                    parser.error('Запускайте capture существующей Python 3.14.10 venv')
-                print(f'Через {args.delay} с будет прочитано выбранное окно; активируйте пустое учебное окно. Ctrl+C — отмена.', flush=True)
+                    parser.error('Р—Р°РїСѓСЃРєР°Р№С‚Рµ capture СЃСѓС‰РµСЃС‚РІСѓСЋС‰РµР№ Python 3.14.10 venv')
+                print(f'Р§РµСЂРµР· {args.delay} СЃ Р±СѓРґРµС‚ РїСЂРѕС‡РёС‚Р°РЅРѕ РІС‹Р±СЂР°РЅРЅРѕРµ РѕРєРЅРѕ; Р°РєС‚РёРІРёСЂСѓР№С‚Рµ РїСѓСЃС‚РѕРµ СѓС‡РµР±РЅРѕРµ РѕРєРЅРѕ. Ctrl+C вЂ” РѕС‚РјРµРЅР°.', flush=True)
                 time.sleep(args.delay)
                 result = run_capture(args.expected_exe, args.context, args.hwnd)
             else:
@@ -85,8 +85,8 @@ def main(argv=None):
         print('STOPPED', file=sys.stderr)
         return 130
     except Exception as error:
-        code = str(error)
-        print(code if code.isascii() and code.replace('_', '').isalnum() and len(code) < 70 else 'INPUT_OR_CAPTURE_ERROR', file=sys.stderr)
+        from .diagnostics import format_error
+        print(format_error(error), file=sys.stderr)
         return 2
 
 

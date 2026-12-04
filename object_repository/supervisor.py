@@ -7,6 +7,7 @@ import sys
 
 from .data import MAX_TOTAL, fail, loads
 from .export import validate_capture
+from .diagnostics import parse_worker_diagnostic
 
 
 def stop_owned(process):
@@ -61,10 +62,7 @@ def run_capture(expected_exe, context, hwnd=None, timeout=12, popen=subprocess.P
     try:
         raw, diagnostic = process.communicate(timeout=timeout)
         if process.returncode != 0:
-            match = re.fullmatch(rb'CAPTURE_FAILED:([A-Z_]{1,64}):([a-z_0-9]{1,24}):([0-2])\r?\n', diagnostic[:256])
-            if match:
-                fail('CAPTURE_FAILED_' + '_'.join(s.decode('ascii').upper() for s in match.groups()))
-            fail('CAPTURE_FAILED')
+            raise parse_worker_diagnostic(diagnostic)
         if len(raw) > MAX_TOTAL:
             fail('CAPTURE_BYTE_LIMIT')
         if context_request is not None:

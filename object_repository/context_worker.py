@@ -2,7 +2,7 @@
 import argparse
 import sys
 
-from calculator_tutor.worker import safe_error_code
+from .diagnostics import worker_diagnostic
 from .data import MAX_TOTAL, dump, label, read_json
 from .semantics import policy_hash, validate_policy, validate_visit
 
@@ -42,7 +42,7 @@ def main(argv=None):
         sys.stdout.buffer.write(raw)
         return 0
     except Exception as error:
-        sys.stderr.write(f'CAPTURE_FAILED:{safe_error_code(error)}:{state[0]}:{state[1]}\n')
+        sys.stderr.write(worker_diagnostic(error, *state))
         return 2
 
 
