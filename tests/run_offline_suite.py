@@ -25,7 +25,7 @@ def main():
         stack.enter_context(patch.object(subprocess, 'Popen', side_effect=AssertionError('PROCESS_FORBIDDEN')))
         if args.portable_only:
             suite = unittest.TestSuite(unittest.defaultTestLoader.loadTestsFromName(n) for n in
-                                       ('test_calculator_tutor', 'test_portable_lesson'))
+                                       ('test_calculator_tutor', 'test_portable_lesson', 'test_journal_recovery'))
         else:
             import test_object_repository
             name = 'test_real_owned_stall_cleanup_without_uia_or_gui'

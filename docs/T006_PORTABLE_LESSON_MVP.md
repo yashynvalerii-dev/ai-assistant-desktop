@@ -1,5 +1,9 @@
 # T006: переносимый урок Calculator — офлайн-срез
 
+Дополнение после review PR25: актуальный контракт записи/восстановления Journal
+описан в [T006_JOURNAL_CORRECTION.md](T006_JOURNAL_CORRECTION.md). Прежнее описание
+shared `.next` и его коллизии ниже относится к исходному срезу PR25.
+
 Дата: 2026-12-05. Основание: Issue #13, решения
 [7424951985](https://github.com/yashynvalerii-dev/ai-assistant-desktop/issues/13#issuecomment-7424951985)
 и [7426577452](https://github.com/yashynvalerii-dev/ai-assistant-desktop/issues/13#issuecomment-7426577452).

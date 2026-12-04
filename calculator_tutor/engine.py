@@ -2,6 +2,10 @@
 from collections import deque
 from dataclasses import dataclass
 import json
+import hashlib
+import os
+import tempfile
+import re
 import threading
 import time
 
@@ -34,47 +38,171 @@ class Journal:
         self.checkpoint = None
         self.events = deque(maxlen=160)
         self.sequence = 0
+        self.failed = False
         self.started = time.monotonic()
         if path is not None:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.open('x', encoding='utf-8').close()
+        if checkpoint_path is not None and (path is None or checkpoint_path.resolve() == path.resolve()):
+            raise ValueError('CHECKPOINT_REQUIRES_DISTINCT_JOURNAL')
         if checkpoint_path is not None:
             checkpoint_path.parent.mkdir(parents=True, exist_ok=True)
             checkpoint_path.open('x', encoding='utf-8').close()
 
     def add(self, op, session, result, step=None, confidence=None, verification_status=None):
-        self.sequence += 1
-        self.events.append(dict(sequence=self.sequence, op=op, step=session.index if step is None else step,
+        if self.failed:
+            raise ValueError('JOURNAL_FAILED')
+        sequence = self.sequence + 1
+        event = dict(sequence=sequence, op=op, step=session.index if step is None else step,
                                 phase=session.phase, result=result,
                                 elapsed_ms=min(99_999_999, max(0, round((time.monotonic() - self.started) * 1000))),
-                                confidence=confidence or ('verified' if session.checked is True else 'unknown')))
+                                confidence=confidence or ('verified' if session.checked is True else 'unknown'))
         if session.plan is not None:
             index = session.index if step is None else step
             plan = session.plan
             status = verification_status or session.verification_status
-            self.events[-1].update(session_id=session.session_id, lesson_id=plan.lesson_id,
+            event.update(session_id=session.session_id, lesson_id=plan.lesson_id,
                 lesson_version=plan.lesson_version, lesson_sha256=plan.lesson_sha256,
                 passport_sha256=plan.passport_sha256,
                 application=plan.application, application_version=plan.application_version,
                 step_id=plan.steps[index].step_id, verification_status=status.value,
                 expected_state_id=plan.steps[index].step_id+'.after', data_origin='synthetic')
-            self.checkpoint = dict(session_id=session.session_id, lesson_id=plan.lesson_id,
+            event['state'] = dict(sequence=sequence, session_id=session.session_id, lesson_id=plan.lesson_id,
                 lesson_version=plan.lesson_version, lesson_sha256=plan.lesson_sha256,
                 passport_sha256=plan.passport_sha256, application=plan.application,
                 application_version=plan.application_version,
                 index=session.index, step_id=session.step.step_id, phase=session.phase,
                 verification_status=session.verification_status.value, auto_resume=False)
-        if self.path is not None:
-            data = ''.join(json.dumps(e, ensure_ascii=True) + '\n' for e in self.events)
-            if len(data.encode()) > 65536:
-                raise ValueError('JOURNAL_LIMIT')
-            self.path.write_text(data, encoding='utf-8')
-        if self.checkpoint_path is not None and self.checkpoint is not None:
-            temporary = self.checkpoint_path.with_suffix('.next')
-            with temporary.open('x', encoding='utf-8') as stream:
-                json.dump(self.checkpoint, stream, ensure_ascii=True)
-            temporary.replace(self.checkpoint_path)
+        pending = deque(self.events, maxlen=160)
+        pending.append(event)
+        data = ''.join(json.dumps(e, ensure_ascii=True) + '\n' for e in pending).encode('utf-8')
+        if len(data) > 65536:
+            self.failed = True
+            raise ValueError('JOURNAL_LIMIT')
+        try:
+            if self.path is not None:
+                self._atomic_write(self.path, data)
+            # Publication point: only the committed journal advances memory/sequence.
+            self.events, self.sequence = pending, sequence
+            checkpoint = self._derive(event, data)
+            if self.checkpoint_path is not None and checkpoint is not None:
+                self._atomic_write(self.checkpoint_path, self._encode(checkpoint))
+            self.checkpoint = checkpoint
+        except BaseException:
+            self.failed = True
+            raise
 
+    @staticmethod
+    def _encode(value):
+        return (json.dumps(value, ensure_ascii=True, sort_keys=True) + '\n').encode('utf-8')
+
+    @staticmethod
+    def _atomic_write(path, data):
+        """One owned temporary per write; no shared .next and no in-place truncation."""
+        if path.is_symlink():
+            raise ValueError('JOURNAL_SYMLINK_REJECTED')
+        fd, name = tempfile.mkstemp(prefix=path.name + '.', suffix='.tmp', dir=path.parent)
+        temporary = type(path)(name)
+        try:
+            with os.fdopen(fd, 'wb') as stream:
+                fd = None
+                if stream.write(data) != len(data):
+                    raise OSError('JOURNAL_SHORT_WRITE')
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.replace(temporary, path)
+        finally:
+            if fd is not None:
+                os.close(fd)
+            try:
+                temporary.unlink(missing_ok=True)
+            except OSError:
+                pass  # Only our random temporary; never remove a pre-existing file.
+
+    @staticmethod
+    def _derive(event, data):
+        if 'state' not in event:
+            return None
+        return dict(event['state'], journal_sha256=hashlib.sha256(data).hexdigest())
+
+    @classmethod
+    def rebuild_checkpoint(cls, path, checkpoint_path, plan):
+        """Offline cache repair only. No session creation, action replay or auto-resume.
+
+        The local committed journal is authoritative; checkpoint contents ignored.
+        Malformed/torn data is rejected, never trimmed into a successful result.
+        """
+        from .portable import LessonPlan
+        from object_repository.data import loads
+        if type(plan) is not LessonPlan or not plan.validated:
+            raise ValueError('VALIDATED_LESSON_REQUIRED')
+        if path.is_symlink() or checkpoint_path.is_symlink() or path.resolve() == checkpoint_path.resolve():
+            raise ValueError('INVALID_JOURNAL_PATH')
+        with path.open('rb') as stream:
+            raw = stream.read(65537)
+        if not raw or len(raw)>65536 or not raw.endswith(b'\n'):
+            raise ValueError('INVALID_JOURNAL')
+        try:
+            events = [loads(line) for line in raw.splitlines()]
+            if not 1<=len(events)<=160:
+                raise ValueError()
+            prior = None
+            for event in events:
+                fields = {'sequence','op','step','phase','result','elapsed_ms','confidence',
+                    'session_id','lesson_id','lesson_version','lesson_sha256','passport_sha256',
+                    'application','application_version','step_id','verification_status',
+                    'expected_state_id','data_origin','state'}
+                state_fields = {'sequence','session_id','lesson_id','lesson_version','lesson_sha256',
+                    'passport_sha256','application','application_version','index','step_id','phase',
+                    'verification_status','auto_resume'}
+                phases = {'unbound','restore','ready','showing','demonstrated','practice','complete','stopped'}
+                if type(event) is not dict or set(event)!=fields:
+                    raise ValueError()
+                sequence, index, state = event['sequence'], event['step'], event['state']
+                if (type(state) is not dict or set(state)!=state_fields
+                        or type(sequence) is not int or sequence<1 or (prior is not None and sequence!=prior+1)
+                        or type(index) is not int or not 0<=index<len(plan.steps)):
+                    raise ValueError()
+                if (type(event['session_id']) is not str or not re.fullmatch('[a-f0-9]{32}',event['session_id'])
+                        or event['phase'] not in phases or state['phase']!=event['phase']
+                        or event['data_origin']!='synthetic' or plan.data_origin!='synthetic'
+                        or event['op'] not in {'bind','ready','show','repeat','practice','check','next','stop','manual_confirmation'}
+                        or event['result'] not in {'ok','self_reported','stopped','cancel_failed','blocked_before_input','blocked_or_unknown'}
+                        or event['confidence'] not in {'verified','self_reported','unknown'}
+                        or type(event['elapsed_ms']) is not int or not 0<=event['elapsed_ms']<=99_999_999):
+                    raise ValueError()
+                prior = sequence
+                for key, value in (('session_id',events[0]['session_id']), ('lesson_id',plan.lesson_id),
+                        ('lesson_version',plan.lesson_version), ('lesson_sha256',plan.lesson_sha256),
+                        ('passport_sha256',plan.passport_sha256), ('application',plan.application),
+                        ('application_version',plan.application_version)):
+                    if event[key]!=value or state[key]!=value:
+                        raise ValueError()
+                step = plan.steps[index]
+                if (event['step_id']!=step.step_id or event['expected_state_id']!=step.step_id+'.after'
+                        or type(state['sequence']) is not int or state['sequence']!=sequence
+                        or type(state['index']) is not int or not 0<=state['index']<len(plan.steps)
+                        or state['step_id']!=plan.steps[state['index']].step_id or state['auto_resume'] is not False):
+                    raise ValueError()
+                for status, checked_step in ((event['verification_status'],step),
+                                             (state['verification_status'],plan.steps[state['index']])):
+                    if status not in {s.value for s in VerificationStatus}:
+                        raise ValueError()
+                    if status!='UNKNOWN' and checked_step.result_check.kind!='calculator_display_equals':
+                        raise ValueError()
+                if (event['confidence']=='verified') != (event['verification_status']=='VERIFIED'):
+                    raise ValueError()
+                if event['op']=='manual_confirmation' and event['verification_status']!='UNKNOWN':
+                    raise ValueError()
+                if event['op']=='next' and state['index']==index+1:
+                    if state['verification_status']!='UNKNOWN': raise ValueError()
+                elif state['index']!=index or state['verification_status']!=event['verification_status']:
+                    raise ValueError()
+            checkpoint = cls._derive(events[-1],raw)
+        except (ValueError,TypeError,KeyError,AttributeError):
+            raise ValueError('INVALID_JOURNAL') from None
+        cls._atomic_write(checkpoint_path, cls._encode(checkpoint))
+        return checkpoint
 
 
 class Executor:
