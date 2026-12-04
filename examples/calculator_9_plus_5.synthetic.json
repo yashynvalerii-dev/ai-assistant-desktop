@@ -1,0 +1,150 @@
+{
+  "schemaVersion": "0.2",
+  "application": "calculator",
+  "applicationVersion": "0.0.0",
+  "language": "ru",
+  "title": "9 + 5 = 14",
+  "lessonId": "calculator-addition-9-5",
+  "lessonVersion": "1",
+  "adapterId": "calculator-t006",
+  "dataOrigin": "synthetic",
+  "passportSha256": "a8b6e15e2fa92377d378a8ba099cc4ae8634b9c655087f935bfd71e0a6bf5c05",
+  "contextPolicySha256": "f22fcb8ed817dbb3467e6ad064fe95858dddea4b172a3f6b14490a14de01ed34",
+  "evidenceSha256": "4477e7ad8919128e86e9aa6d2e48853748ac54ec844a23d2865dd443ae4125d2",
+  "steps": [
+    {
+      "id": "step-1",
+      "page": "main",
+      "target": "sem1-ecbe0032c08d6256bb76b3b6b237d08f7701d6205f430f1affbe7966639a3cf6",
+      "explanation": "C начинает новое вычисление. Учитель один раз нажмёт C.",
+      "demonstration": {
+        "action": "highlight_then_click",
+        "durationMs": 3500
+      },
+      "practice": "Восстановите состояние вручную и самостоятельно повторите действие.",
+      "reset": "Выберите обычный режим. Будем начинать новое вычисление.",
+      "verification": {
+        "mode": "manual"
+      },
+      "label": "C — подготовка",
+      "before": null,
+      "after": [
+        "0",
+        ""
+      ],
+      "result_check": {
+        "type": "manual_confirmation"
+      }
+    },
+    {
+      "id": "step-2",
+      "page": "main",
+      "target": "sem1-0a331299486b8f0b4d4b540bd46da398c8c1d8089aa6867af06c926ee6dadfcb",
+      "explanation": "Вводим первое слагаемое: один раз нажимаем 9.",
+      "demonstration": {
+        "action": "highlight_then_click",
+        "durationMs": 3500
+      },
+      "practice": "Восстановите состояние вручную и самостоятельно повторите действие.",
+      "reset": "Нажмите вручную: C.",
+      "verification": {
+        "mode": "manual"
+      },
+      "label": "9 — первое число",
+      "before": [
+        "0",
+        ""
+      ],
+      "after": [
+        "9",
+        ""
+      ],
+      "result_check": {
+        "type": "manual_confirmation"
+      }
+    },
+    {
+      "id": "step-3",
+      "page": "main",
+      "target": "sem1-434fb38bc4563f6ad0081280fdec01ec3deb6b87e6cf14e23188832fd0442da7",
+      "explanation": "Выбираем сложение: один раз нажимаем +.",
+      "demonstration": {
+        "action": "highlight_then_click",
+        "durationMs": 3500
+      },
+      "practice": "Восстановите состояние вручную и самостоятельно повторите действие.",
+      "reset": "Нажмите вручную: C → 9.",
+      "verification": {
+        "mode": "manual"
+      },
+      "label": "+ — сложение",
+      "before": [
+        "9",
+        ""
+      ],
+      "after": [
+        "9",
+        "9+"
+      ],
+      "result_check": {
+        "type": "manual_confirmation"
+      }
+    },
+    {
+      "id": "step-4",
+      "page": "main",
+      "target": "sem1-3ea7760a9d017af87b42a3c59a1f4a2a3fae93f72f87c3961ecaeb0c87c5f5a3",
+      "explanation": "Вводим второе слагаемое: один раз нажимаем 5.",
+      "demonstration": {
+        "action": "highlight_then_click",
+        "durationMs": 3500
+      },
+      "practice": "Восстановите состояние вручную и самостоятельно повторите действие.",
+      "reset": "Нажмите вручную: C → 9 → +.",
+      "verification": {
+        "mode": "manual"
+      },
+      "label": "5 — второе число",
+      "before": [
+        "9",
+        "9+"
+      ],
+      "after": [
+        "5",
+        "9+"
+      ],
+      "result_check": {
+        "type": "manual_confirmation"
+      }
+    },
+    {
+      "id": "step-5",
+      "page": "main",
+      "target": "sem1-c487745460cdc719194cbf6a32d6890d84830261f355cabd8da9e42813d51387",
+      "explanation": "Один раз нажимаем =. Ожидаем 14.",
+      "demonstration": {
+        "action": "highlight_then_click",
+        "durationMs": 3500
+      },
+      "practice": "Восстановите состояние вручную и самостоятельно повторите действие.",
+      "reset": "Нажмите вручную: C → 9 → + → 5.",
+      "verification": {
+        "mode": "typed"
+      },
+      "label": "= — результат",
+      "before": [
+        "5",
+        "9+"
+      ],
+      "after": [
+        "14",
+        "9+5="
+      ],
+      "result_check": {
+        "type": "calculator_display_equals",
+        "expected": "14",
+        "target": "sem1-595f32d140c498019f39b5e2679ef0c35bc048f7e8dca1d998e34812569b337e"
+      }
+    }
+  ]
+}

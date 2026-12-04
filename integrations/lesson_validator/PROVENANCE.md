@@ -1,0 +1,1 @@
+Existing owner-supplied Lesson_Validator_Kit/lesson_validator.py. Original SHA256: 7a97db161dd1612687155258905b7a5d0b27d2c2098c5195d6e290e42aa5d794. Original source preserved outside repository; _validate_legacy retains its existing algorithm. OR0.3 integration replays existing Passport Builder/export checks before conservative projection. No native imports/actions.
