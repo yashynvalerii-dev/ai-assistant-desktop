@@ -250,7 +250,11 @@ def collect_context(root, provider, guard, spec, seconds=2.0, clock=time.monoton
         pending.append((control, node, ancestors))
         return empty_label()
     data, coverage = collect(root, provider, guard, seconds=seconds, clock=clock, annotate=defer)
-    validate_view(data, coverage, spec)
+    def check_view():
+        if clock() >= deadline:
+            fail('SCAN_DEADLINE')
+        guard()
+    validate_view(data, coverage, spec, check=check_view)
     before_labels()
     for rule in spec['nameRules']:
         if sum(selector_matches(rule['selector'], n, a) and view_scope(n, a, spec)
