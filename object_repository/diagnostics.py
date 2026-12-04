@@ -4,6 +4,7 @@ The reason list is explicit and reviewed with the emitting code. This module has
 no GUI/provider imports. T-006's existing error contract is deliberately unchanged.
 """
 import re
+import json
 import subprocess
 
 # Literal codes in the existing Scanner, including offline validators.
@@ -62,13 +63,32 @@ STRUCTURAL_TARGET_NOT_UNIQUE_OR_MISSING STRUCTURAL_NAMES_FORBIDDEN STRUCTURAL_RO
 PAUSE_ENVIRONMENT_UNKNOWN PAUSE_CLOCK_DISCONTINUITY PAUSE_RESUME_DETECTED
 PAUSE_SESSION_NOT_ACTIVE PAUSE_LOCKED_OR_SECURE_DESKTOP INVALID_FOREGROUND_DIAGNOSTIC
 INVALID_FOREGROUND_REQUEST
+INVALID_ENVIRONMENT_REPORT
+INVALID_ENVIRONMENT_REQUEST
 """.split())
 STAGES = frozenset(('validation', 'binding', 'uia', 'root', 'metadata',
                     'sample_1', 'sample_2', 'final_guard', 'unknown'))
 MAX_DIAGNOSTIC_BYTES = 256
 
 
+ENVIRONMENT_SUBREASONS = frozenset(('API_RESOLUTION', 'WTS_QUERY', 'WTS_SHAPE',
+    'WTS_RELEASE', 'DESKTOP_HANDLE', 'DESKTOP_IO_QUERY', 'DESKTOP_IO_SHAPE',
+    'CLOCK_QUERY', 'SAMPLE_SHAPE', 'CLOCK_SAMPLE_WINDOW', 'UNKNOWN'))
+
+
+def safe_subreason(value):
+    return value if type(value) is str and value in ENVIRONMENT_SUBREASONS else 'UNKNOWN'
+
+
+class EnvironmentPause(ValueError):
+    def __init__(self, subreason='UNKNOWN'):
+        super().__init__('PAUSE_ENVIRONMENT_UNKNOWN')
+        self.environment_subreason = safe_subreason(subreason)
+
+
 def reason_for(error):
+    if type(error) is EnvironmentPause:
+        return 'PAUSE_ENVIRONMENT_UNKNOWN'
     # Do not call str() on arbitrary provider exceptions, nor expose class names.
     if type(error) is ValueError and len(error.args) == 1:
         code = error.args[0]
@@ -87,30 +107,64 @@ def safe_fields(reason, stage, completed):
 
 class CaptureFailure(ValueError):
     """Fixed category with separately validated, bounded IPC fields."""
-    def __init__(self, reason='UNKNOWN_ERROR', stage='unknown', completed=0):
+    def __init__(self, reason='UNKNOWN_ERROR', stage='unknown', completed=0, environment_subreason=None):
         super().__init__('CAPTURE_FAILED')
         self.reason, self.stage, self.completed = safe_fields(reason, stage, completed)
+        self.environment_subreason = (safe_subreason(environment_subreason)
+            if self.reason == 'PAUSE_ENVIRONMENT_UNKNOWN' and environment_subreason is not None else None)
 
 
 def worker_diagnostic(error, stage, completed):
     reason, stage, completed = safe_fields(reason_for(error), stage, completed)
-    return f'CAPTURE_FAILED:{reason}:{stage}:{completed}\n'
+    suffix = ':' + safe_subreason(error.environment_subreason) if type(error) is EnvironmentPause else ''
+    return f'CAPTURE_FAILED:{reason}:{stage}:{completed}{suffix}\n'
 
 
 def parse_worker_diagnostic(raw):
     # Match the entire bounded stderr, never an accepted prefix before raw text.
     if type(raw) is bytes and len(raw) <= MAX_DIAGNOSTIC_BYTES:
-        match = re.fullmatch(rb'CAPTURE_FAILED:([A-Z_]{1,64}):([a-z_0-9]{1,24}):([0-2])\r?\n', raw)
+        match = re.fullmatch(rb'CAPTURE_FAILED:([A-Z_]{1,64}):([a-z_0-9]{1,24}):([0-2])(?::([A-Z_]{1,32}))?\r?\n', raw)
         if match:
             reason, stage = (s.decode('ascii') for s in match.groups()[:2])
             if reason in REASONS and stage in STAGES:
-                return CaptureFailure(reason, stage, int(match[3]))
+                sub = match[4].decode('ascii') if match[4] else None
+                if sub is None or reason == 'PAUSE_ENVIRONMENT_UNKNOWN' and sub in ENVIRONMENT_SUBREASONS:
+                    return CaptureFailure(reason, stage, int(match[3]), sub)
     return CaptureFailure()
 
 
+def environment_report(error=None):
+    code = 'READY' if error is None else reason_for(error)
+    sub = None
+    if type(error) is EnvironmentPause:
+        sub = safe_subreason(error.environment_subreason)
+    elif type(error) is CaptureFailure:
+        code, _, _ = safe_fields(error.reason, error.stage, error.completed)
+        if code == 'PAUSE_ENVIRONMENT_UNKNOWN':
+            sub = safe_subreason(error.environment_subreason)
+    if code == 'PAUSE_ENVIRONMENT_UNKNOWN' and sub is None:
+        sub = 'UNKNOWN'
+    return {'schemaVersion': 'environment-check-1', 'code': code, 'environmentSubreason': sub}
+
+
+def validate_environment_report(value):
+    if (type(value) is not dict or set(value) != {'schemaVersion', 'code', 'environmentSubreason'}
+            or value['schemaVersion'] != 'environment-check-1'
+            or type(value['code']) is not str or value['code'] not in REASONS | {'READY', 'STOPPED'}
+            or (value['code'] == 'PAUSE_ENVIRONMENT_UNKNOWN' and
+                (type(value['environmentSubreason']) is not str or value['environmentSubreason'] not in ENVIRONMENT_SUBREASONS))
+            or value['code'] != 'PAUSE_ENVIRONMENT_UNKNOWN' and value['environmentSubreason'] is not None):
+        raise ValueError('INVALID_ENVIRONMENT_REPORT')
+    return value
+
+
 def format_error(error):
+    if type(error) is EnvironmentPause:
+        return json.dumps(environment_report(error), sort_keys=True)
     if type(error) is CaptureFailure:
         # Revalidate even typed exceptions at the final output boundary.
         reason, stage, completed = safe_fields(error.reason, error.stage, error.completed)
+        if reason == 'PAUSE_ENVIRONMENT_UNKNOWN' and error.environment_subreason is not None:
+            return json.dumps(dict(environment_report(error), stage=stage, completed=completed), sort_keys=True)
         return f'CAPTURE_FAILED:{reason}:{stage}:{completed}'
     return reason_for(error)

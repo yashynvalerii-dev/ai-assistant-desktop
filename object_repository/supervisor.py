@@ -27,13 +27,18 @@ def stop_owned(process):
         fail('OWN_WORKER_CLEANUP_FAILED')
 
 
-def run_capture(expected_exe, context, hwnd=None, timeout=12, popen=subprocess.Popen, context_request=None, environment=None):
+def run_capture(expected_exe, context, hwnd=None, timeout=12, popen=subprocess.Popen, context_request=None, environment=None, environment_only=False):
     if sys.version_info[:3] != (3, 14, 10):
         fail('EXISTING_PYTHON_31410_REQUIRED')
+    if type(environment_only) is not bool or environment_only and (context_request is not None or hwnd is not None or environment is not None or expected_exe is not None):
+        fail('INVALID_ENVIRONMENT_REQUEST')
     module = 'object_repository.context_worker' if context_request is not None else 'object_repository.worker'
     command = [sys.executable, '-E', '-s', '-B', '-m', module,
                '--approved-readonly', '--confirm-empty-document', '--expected-exe', str(expected_exe),
                '--context', context]
+    if environment_only:
+        command = [sys.executable, '-E', '-s', '-B', '-m', 'object_repository.worker',
+                   '--approved-readonly', '--environment-check']
     if hwnd is not None:
         command.extend(('--hwnd', str(hwnd)))
     if context_request is not None:
@@ -72,6 +77,9 @@ def run_capture(expected_exe, context, hwnd=None, timeout=12, popen=subprocess.P
             raise parse_worker_diagnostic(diagnostic)
         if len(raw) > MAX_TOTAL:
             fail('CAPTURE_BYTE_LIMIT')
+        if environment_only:
+            from .diagnostics import validate_environment_report
+            return validate_environment_report(loads(raw))
         if context_request is not None and context_request.get('foregroundDiagnostic', False):
             from .foreground import validate_result
             return validate_result(loads(raw))

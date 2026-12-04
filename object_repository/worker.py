@@ -10,11 +10,12 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--approved-readonly', action='store_true')
     parser.add_argument('--confirm-empty-document', action='store_true')
-    parser.add_argument('--expected-exe', required=True)
+    parser.add_argument('--expected-exe')
+    parser.add_argument('--environment-check', action='store_true')
     parser.add_argument('--hwnd', type=int)
     parser.add_argument('--context', default='main')
     args = parser.parse_args(argv)
-    if not args.approved_readonly or not args.confirm_empty_document or sys.version_info[:3] != (3, 14, 10):
+    if not args.approved_readonly or sys.version_info[:3] != (3, 14, 10) or (not args.environment_check and (not args.confirm_empty_document or not args.expected_exe)):
         parser.error('Explicit read-only/empty-document approval and existing Python 3.14.10 required')
     state = ['validation', 0]
     def progress(stage, completed):
@@ -23,9 +24,18 @@ def main(argv=None):
         label(args.context)
         if args.hwnd is not None and not 0 < args.hwnd < 2**64:
             raise ValueError('INVALID_HWND')
-        from .export import validate_capture
-        from .windows import capture
-        result = validate_capture(capture(args.expected_exe, args.hwnd, args.context, progress))
+        if args.environment_check:
+            if args.hwnd is not None:
+                raise ValueError('INVALID_ENVIRONMENT_REQUEST')
+            from .environment import EnvironmentGuard
+            from .diagnostics import environment_report
+            progress('binding', 0)
+            EnvironmentGuard().check(force=True)
+            result = environment_report()
+        else:
+            from .export import validate_capture
+            from .windows import capture
+            result = validate_capture(capture(args.expected_exe, args.hwnd, args.context, progress))
         raw = dump(result)
         if len(raw) > MAX_TOTAL:
             raise ValueError('CAPTURE_BYTE_LIMIT')
