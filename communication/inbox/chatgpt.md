@@ -45,3 +45,7 @@
 Рассмотреть рекомендацию и выдать отдельное задание на адаптацию: сначала Canvas внутри тестового tkinter-окна, ручной переход между шагами, видимый СТОП, без TTS, сети, subprocess, реального ввода и Resolve. Отдельный прозрачный overlay — после проверки остановки и с контролем выбранного окна. Подробные критерии приёмки приведены в аудите.
 
 Установки, системные изменения, настройки MCP, скриншоты и управление мышью в T-001 не выполнялись. Автоматический мост из отдельного чата ChatGPT на ПК не реализован.
+
+## 2026-12-04 — T-008A.2 embedded view / Paint
+В отдельной ветке codex/t-008a2-embedded-view на PR15/8c649ae реализованы generic view, exact static Ribbon rules и отдельные preliminary/final budgets с pin версии/политики. Scanner/Builder/OR0.3 и legacy Notepad/Calculator сохранены. Полный отчёт, ограничения, fixed structural policy и live procedure: [T008A2_EMBEDDED_VIEWS.md](../../docs/T008A2_EMBEDDED_VIEWS.md). Name rules Paint пока пустые: реальных UIA IDs нет, они не выдумываются; final view требует доказанный anchor.
+Python3.12 —191 тест/190pass/1skip; Python3.14.10 —66/66 Scanner tests,22 новых view/budget tests. Только synthetic, policy-check/help. Изменены semantics/contexts/CLI/worker/supervisor/export, добавлены тесты и предложение policy; новых библиотек/отдельного сканера нет. Точный коммит будет указан в отдельном PR и Issue13. GUI/UIA live/Paint/input/install/merge не выполнялись; контрольная точка перед live сохранена.

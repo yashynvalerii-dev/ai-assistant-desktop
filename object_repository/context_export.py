@@ -32,6 +32,8 @@ def export_contexts(visits, policy, out, baseline_dir=None, reviewed=False, unsu
     app, locale_evidence = None, []
     for value in visits:
         validate_visit(value)
+        if value.get('purpose') == 'preliminary':
+            fail('PRELIMINARY_NOT_FINAL_EVIDENCE')
         if value['visitId'] in visit_ids:
             fail('DUPLICATE_VISIT')
         visit_ids.add(value['visitId'])
@@ -47,6 +49,8 @@ def export_contexts(visits, policy, out, baseline_dir=None, reviewed=False, unsu
         groups.setdefault(key, []).append(value)
     if len(session_ids) != 1 or len(groups) > MAX_CONTEXTS:
         fail('MIXED_WINDOW_SESSIONS')
+    if len({v['policySha256'] for v in visits}) != 1:
+        fail('MIXED_FINAL_POLICIES')
     for pair in groups.values():
         if len(pair) != 2 or pair[0]['policySha256'] != pair[1]['policySha256'] or [p['reopenedConfirmed'] for p in pair] != [False, True]:
             fail('TWO_VISITS_WITH_REOPEN_CONFIRMATION_REQUIRED')
@@ -77,6 +81,10 @@ def export_contexts(visits, policy, out, baseline_dir=None, reviewed=False, unsu
             'parent': policy['contexts'][context_id]['parent'], 'trigger': policy['contexts'][context_id]['trigger'],
             'returnTo': policy['contexts'][context_id]['returnTo'], 'relationEvidence': 'human_confirmed',
             'samples': 2, 'reopenEvidence': 'human_confirmed', 'coverage': [], 'excludedLabels': {}})
+        if policy['contexts'][context_id]['kind'] == 'view':
+            context['viewRoot'] = policy['contexts'][context_id]['viewRoot']
+            context['presenceEvidence'] = ('unique_visible_structural_anchor' if context['viewRoot'] is not None
+                                           else 'human_declared_structural_only')
         context['coverage'].append(value['coverage'])
         context.setdefault('localeObservations', []).append({'value': value['application']['locale'], 'source': value['application']['localeSource']})
         stack = [(value['snapshot']['windows'][0]['elements'][0], (), (), False)]

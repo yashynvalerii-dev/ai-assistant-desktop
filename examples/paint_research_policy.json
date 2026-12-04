@@ -1,0 +1,176 @@
+{
+  "schemaVersion": "label-policy-1",
+  "contexts": {
+    "main": {
+      "kind": "main",
+      "parent": null,
+      "trigger": null,
+      "returnTo": null,
+      "relationConfirmed": true,
+      "staticContextConfirmed": false,
+      "rootClass": "MSPaintApp",
+      "nameRules": []
+    },
+    "home": {
+      "kind": "view",
+      "parent": "main",
+      "trigger": "home",
+      "returnTo": "main",
+      "relationConfirmed": true,
+      "staticContextConfirmed": false,
+      "rootClass": "MSPaintApp",
+      "nameRules": [],
+      "viewRoot": null
+    },
+    "view-tab": {
+      "kind": "view",
+      "parent": "main",
+      "trigger": "view-tab",
+      "returnTo": "main",
+      "relationConfirmed": true,
+      "staticContextConfirmed": false,
+      "rootClass": "MSPaintApp",
+      "nameRules": [],
+      "viewRoot": null
+    },
+    "menu-select": {
+      "kind": "view",
+      "parent": "home",
+      "trigger": "menu-select",
+      "returnTo": "main",
+      "relationConfirmed": true,
+      "staticContextConfirmed": false,
+      "rootClass": "MSPaintApp",
+      "nameRules": [],
+      "viewRoot": null
+    },
+    "menu-rotate": {
+      "kind": "view",
+      "parent": "home",
+      "trigger": "menu-rotate",
+      "returnTo": "main",
+      "relationConfirmed": true,
+      "staticContextConfirmed": false,
+      "rootClass": "MSPaintApp",
+      "nameRules": [],
+      "viewRoot": null
+    },
+    "menu-brushes": {
+      "kind": "view",
+      "parent": "home",
+      "trigger": "menu-brushes",
+      "returnTo": "main",
+      "relationConfirmed": true,
+      "staticContextConfirmed": false,
+      "rootClass": "MSPaintApp",
+      "nameRules": [],
+      "viewRoot": null
+    },
+    "gallery-shapes": {
+      "kind": "view",
+      "parent": "home",
+      "trigger": "gallery-shapes",
+      "returnTo": "main",
+      "relationConfirmed": true,
+      "staticContextConfirmed": false,
+      "rootClass": "MSPaintApp",
+      "nameRules": [],
+      "viewRoot": null
+    },
+    "menu-size": {
+      "kind": "view",
+      "parent": "home",
+      "trigger": "menu-size",
+      "returnTo": "main",
+      "relationConfirmed": true,
+      "staticContextConfirmed": false,
+      "rootClass": "MSPaintApp",
+      "nameRules": [],
+      "viewRoot": null
+    },
+    "menu-outline": {
+      "kind": "view",
+      "parent": "home",
+      "trigger": "menu-outline",
+      "returnTo": "main",
+      "relationConfirmed": true,
+      "staticContextConfirmed": false,
+      "rootClass": "MSPaintApp",
+      "nameRules": [],
+      "viewRoot": null
+    },
+    "menu-fill": {
+      "kind": "view",
+      "parent": "home",
+      "trigger": "menu-fill",
+      "returnTo": "main",
+      "relationConfirmed": true,
+      "staticContextConfirmed": false,
+      "rootClass": "MSPaintApp",
+      "nameRules": [],
+      "viewRoot": null
+    },
+    "dialog-colors": {
+      "kind": "dialog",
+      "parent": "main",
+      "trigger": "dialog-colors",
+      "returnTo": "main",
+      "relationConfirmed": true,
+      "staticContextConfirmed": false,
+      "rootClass": "#32770",
+      "nameRules": []
+    },
+    "dialog-resize": {
+      "kind": "dialog",
+      "parent": "main",
+      "trigger": "dialog-resize",
+      "returnTo": "main",
+      "relationConfirmed": true,
+      "staticContextConfirmed": false,
+      "rootClass": "#32770",
+      "nameRules": []
+    },
+    "dialog-properties": {
+      "kind": "dialog",
+      "parent": "main",
+      "trigger": "dialog-properties",
+      "returnTo": "main",
+      "relationConfirmed": true,
+      "staticContextConfirmed": false,
+      "rootClass": "#32770",
+      "nameRules": []
+    },
+    "dialog-about": {
+      "kind": "dialog",
+      "parent": "main",
+      "trigger": "dialog-about",
+      "returnTo": "main",
+      "relationConfirmed": true,
+      "staticContextConfirmed": false,
+      "rootClass": "#32770",
+      "nameRules": []
+    },
+    "menu-file": {
+      "kind": "view",
+      "parent": "main",
+      "trigger": "menu-file",
+      "returnTo": "main",
+      "relationConfirmed": true,
+      "staticContextConfirmed": false,
+      "rootClass": "MSPaintApp",
+      "nameRules": [],
+      "viewRoot": null
+    },
+    "submenu-safe": {
+      "kind": "view",
+      "parent": "home",
+      "trigger": "submenu-safe",
+      "returnTo": "main",
+      "relationConfirmed": true,
+      "staticContextConfirmed": false,
+      "rootClass": "MSPaintApp",
+      "nameRules": [],
+      "viewRoot": null
+    }
+  }
+}

@@ -136,3 +136,6 @@ python -B -m object_repository.context_cli verify '.local\notepad-author-a2-01'
 Нужно новое согласие владельца на фактическую policy, точный список контекстов, условное чтение Name/command keys, native bind/owned-list и пары reopened snapshots. Ранее разрешённые два структурных снимка main **не распространяются** на это исследование. Input, clipboard, screenshots, Open/Save dialogs, изменение документа/настроек, установки, merge и переход к T-007/T-008B этим PR не разрешаются.
 
 Итог автоматических проверок: Python 3.12 — 159 тестов (158 успешно, один worker-only integration пропущен); Python 3.14.10 — 25/25 новых context tests и 19/19 baseline Object Repository tests. Проверены offline CLI preview/merge/verify, source API и help; live bind/capture/owned-list/Name reads не запускались. Policy SHA256 фиксируется до worker, изменение файла после проверки блокирует capture. Новых установок и следующих этапов нет.
+
+## Дополнение Scanner 0.2.1
+Универсальный kind=view, строгие статические Ribbon rules и отдельные preliminary/final budgets описаны в [T008A2_EMBEDDED_VIEWS.md](T008A2_EMBEDDED_VIEWS.md). Старые session2/visits0.2.0 сохраняются; live view требует version-pinned session3 и доказанный root. Это отдельный кодовый PR на PR15, без live Paint и без изменения прежних результатов.
