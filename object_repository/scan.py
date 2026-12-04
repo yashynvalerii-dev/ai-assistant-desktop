@@ -4,7 +4,7 @@ import time
 from .data import MAX_DEPTH, MAX_NODES, PATTERNS, fail
 
 
-def collect(root, provider, guard, seconds=2.0, clock=time.monotonic):
+def collect(root, provider, guard, seconds=2.0, clock=time.monotonic, annotate=None):
     deadline = clock() + seconds
     count, excluded, truncated = 0, 0, False
 
@@ -13,7 +13,7 @@ def collect(root, provider, guard, seconds=2.0, clock=time.monotonic):
             fail('SCAN_DEADLINE')
         guard()
 
-    def visit(control, depth):
+    def visit(control, depth, ancestors=()):
         nonlocal count, excluded, truncated
         check()
         if count >= MAX_NODES:
@@ -45,6 +45,10 @@ def collect(root, provider, guard, seconds=2.0, clock=time.monotonic):
                 value = None
             node['patterns'][name] = value if type(value) is bool else None
         node['children'] = []
+        if annotate is not None:
+            check()
+            node['label'] = annotate(control, node, ancestors)
+            check()
         check()
         child = provider.first(control)
         if child is not None and depth >= MAX_DEPTH:
@@ -57,7 +61,7 @@ def collect(root, provider, guard, seconds=2.0, clock=time.monotonic):
                 node['childrenHidden'] = True
                 truncated = True
                 break
-            item = visit(child, depth + 1)
+            item = visit(child, depth + 1, ancestors + (node,))
             if item is not None:
                 node['children'].append(item)
             else:

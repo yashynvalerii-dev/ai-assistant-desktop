@@ -9,7 +9,8 @@ MAX_TOTAL = 8_000_000
 MAX_NODES = 512
 MAX_DEPTH = 12
 MAX_SAMPLES = 16
-PATTERNS = ('Invoke', 'Text', 'Value', 'Selection', 'SelectionItem')
+PATTERNS = ('Invoke', 'Text', 'Value', 'Selection', 'SelectionItem',
+            'ExpandCollapse', 'Toggle', 'Scroll', 'Window', 'RangeValue')
 LABEL = re.compile(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,63}\Z')
 IDENTIFIER = re.compile(r'[A-Za-z0-9_.:#-]{0,100}\Z')
 SENSITIVE = re.compile(r'password|passwd|secret|token|authorization|api[_-]?key', re.I)
