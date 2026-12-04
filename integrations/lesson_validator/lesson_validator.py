@@ -123,6 +123,9 @@ def validate(lesson,passport,*,policy=None,visits=None):
             return errors,warnings+['OR03_STATIC_EVIDENCE_NOT_LIVE; manual is not automatic verification']
         # Keep valid legacy calls; reject bool-as-count and malformed nested legacy data.
         for item in lesson.get('steps',[]):
+            page=passport.get('pages',{}).get(item.get('page'),{})
+            if any(type(count) is not int for count in page.get('elements',{}).values()):
+                raise ValueError('INVALID_LEGACY_COUNT')
             row=passport.get('catalog',{}).get(item.get('target'),{})
             for state in row.get('pages',{}).values():
                 if any(type(state.get(k)) is not int for k in ('count','enabledVisibleCount')):

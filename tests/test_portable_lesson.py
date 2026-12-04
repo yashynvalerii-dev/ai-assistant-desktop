@@ -209,15 +209,15 @@ class PortableTests(unittest.TestCase):
         self.assertEqual(engine.session.phase, 'stopped')
         self.assertIsNone(engine.executor.lease)
 
-    def test_checkpoint_error_is_terminal_and_does_not_resume(self):
+    def test_orphan_legacy_temporary_does_not_block_or_get_overwritten(self):
         with tempfile.TemporaryDirectory() as tmp:
             journal = Journal(Path(tmp)/'events.jsonl', Path(tmp)/'state.json')
             engine, target = self.runtime(journal)
-            # A pre-existing temporary file must never be overwritten as a workaround.
+            # A legacy shared .next is not ours: preserve it and use an owned temporary.
             (Path(tmp)/'state.next').write_text('reserved', encoding='utf-8')
-            with self.assertRaises(FileExistsError): engine.handle('bind')
-            self.assertEqual(engine.session.phase, 'stopped')
-            self.assertTrue(engine.executor.stop_event.is_set())
+            engine.handle('bind')
+            self.assertEqual(engine.session.phase, 'restore')
+            self.assertEqual(journal.checkpoint['sequence'], 1)
             self.assertEqual(target.invocations, [])
             self.assertEqual((Path(tmp)/'state.next').read_text(), 'reserved')
 
