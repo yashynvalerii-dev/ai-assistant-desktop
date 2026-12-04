@@ -26,14 +26,27 @@ def stop_owned(process):
         fail('OWN_WORKER_CLEANUP_FAILED')
 
 
-def run_capture(expected_exe, context, hwnd=None, timeout=12, popen=subprocess.Popen):
+def run_capture(expected_exe, context, hwnd=None, timeout=12, popen=subprocess.Popen, context_request=None):
     if sys.version_info[:3] != (3, 14, 10):
         fail('EXISTING_PYTHON_31410_REQUIRED')
-    command = [sys.executable, '-E', '-s', '-B', '-m', 'object_repository.worker',
+    module = 'object_repository.context_worker' if context_request is not None else 'object_repository.worker'
+    command = [sys.executable, '-E', '-s', '-B', '-m', module,
                '--approved-readonly', '--confirm-empty-document', '--expected-exe', str(expected_exe),
                '--context', context]
     if hwnd is not None:
         command.extend(('--hwnd', str(hwnd)))
+    if context_request is not None:
+        if (set(context_request) != {'session', 'policy', 'policySha256', 'ownedPopup', 'reopened'}
+                or any(type(context_request[f]) is not bool for f in ('ownedPopup', 'reopened'))
+                or type(context_request['policySha256']) is not str
+                or not re.fullmatch(r'[a-f0-9]{64}', context_request['policySha256'])):
+            fail('INVALID_CONTEXT_REQUEST')
+        command.extend(('--session', str(context_request['session']), '--policy', str(context_request['policy']),
+                        '--policy-sha256', context_request['policySha256'], '--approved-static-names'))
+        if context_request['ownedPopup']:
+            command.append('--owned-popup')
+        if context_request['reopened']:
+            command.append('--confirm-reopened')
     env = os.environ.copy()
     env.update(ANONYMIZED_TELEMETRY='false', DO_NOT_TRACK='1', OTEL_SDK_DISABLED='true')
     env.pop('PYTHONPATH', None)
@@ -50,6 +63,9 @@ def run_capture(expected_exe, context, hwnd=None, timeout=12, popen=subprocess.P
             fail('CAPTURE_FAILED')
         if len(raw) > MAX_TOTAL:
             fail('CAPTURE_BYTE_LIMIT')
+        if context_request is not None:
+            from .semantics import validate_visit
+            return validate_visit(loads(raw))
         return validate_capture(loads(raw))
     except BaseException:
         stop_owned(process)
