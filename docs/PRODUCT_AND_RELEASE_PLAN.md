@@ -23,3 +23,7 @@ Reports: local progress, attempts, hints, timings, verification confidence and e
 
 ## Handoff evidence
 Owner ran Passport Builder kit and reported both output hashes; owner ran Lesson Validator kit and reported eight passing tests. These are prototype results, not full runtime acceptance. Original source kits remain on owner PC; do not reconstruct or publish raw private fixtures. Audit before public code integration. Current priority is local T-006 completion, then bridge and integration; packaging is not authorized yet.
+
+## Owner clarification — 2026-12-04
+The three levels are autonomous teacher/Runner, owner-invoked OpenAI Computer Use rescue, and Codex platform development. Normal lessons remain AI-free. Diagnostic transfer and rescue-report import are manual, previewed, bounded and independently revalidated before resume. Shared event/state proposal: [HYBRID_LEARNING_PROTOCOL.md](HYBRID_LEARNING_PROTOCOL.md); reuse Student Profile/Reporter, Recovery Manager and Diagnostic Manager responsibilities rather than create duplicate subsystems.
+Issue #16 bridge/scheduling experiments are paused; research is preserved. No new API service, automatic ChatGPT control or paid inference integration is authorized. Current review and proposed next technical task: [PROJECT_STATE_REVIEW_2026-12-04.md](PROJECT_STATE_REVIEW_2026-12-04.md). Earlier roadmap entries describe intended dependencies, not completed PR merges or universal runtime capability.

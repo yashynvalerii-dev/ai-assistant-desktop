@@ -1,0 +1,37 @@
+{
+  "schema_version": "0.2-proposal",
+  "data_origin": "synthetic",
+  "request_id": "33333333-3333-4333-8333-333333333333",
+  "session_id": "22222222-2222-4222-8222-222222222222",
+  "execution_epoch": 2,
+  "application": {
+    "id": "synthetic-app",
+    "version": "1.0-test",
+    "adapter_id": "synthetic-adapter",
+    "adapter_version": "0.1-test"
+  },
+  "course": {
+    "id": "synthetic-course",
+    "version": "0.1-test",
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "passport": {
+    "schema_version": "0.3",
+    "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+  },
+  "lesson_id": "lesson-1",
+  "step_id": "step-1",
+  "checkpoint_id": "checkpoint-1",
+  "reason_code": "RESULT_MISMATCH",
+  "requested_operations": [
+    "inspect_selected_training_window"
+  ],
+  "constraints": {
+    "automatic_transfer": false,
+    "gui_input_authorized": false,
+    "clipboard_allowed": false,
+    "screenshots_allowed": false,
+    "install_allowed": false,
+    "resume_requires_fresh_checks": true
+  }
+}

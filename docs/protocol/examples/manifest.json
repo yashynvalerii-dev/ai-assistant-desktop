@@ -1,0 +1,17 @@
+{
+  "schema_version": "0.2-proposal",
+  "data_origin": "synthetic",
+  "request_id": "33333333-3333-4333-8333-333333333333",
+  "files": {
+    "request.json": "2bd404f6376ef5dc74783d51e26e4c7d36e8bee9d8aa472144451f2b90212d94",
+    "state.json": "5d183f785f8382e30c2a9fa36d6d77c90f7ae54c303a651f44cf388e4d2489df",
+    "events.jsonl": "51442d96552b82d31cdb77bb1a5e3e39fd939fcf1e22c45f138faa8794432f10",
+    "INSTRUCTIONS.txt": "8972690104c99698bbdf544796760fa683519f2e8253cbd8d50204b0ce450899"
+  },
+  "event_range": {
+    "first": 1,
+    "last": 7,
+    "complete_history": true
+  },
+  "privacy_review_required": true
+}
