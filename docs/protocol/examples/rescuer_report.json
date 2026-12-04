@@ -1,0 +1,71 @@
+{
+  "schema_version": "0.2-proposal",
+  "data_origin": "synthetic",
+  "report_id": "44444444-4444-4444-8444-444444444444",
+  "request_id": "33333333-3333-4333-8333-333333333333",
+  "request_manifest_sha256": "685da119e477813c092fec1d6a8f4b21b464a5f9cd813e7ff0bb77e184719b80",
+  "session_id": "22222222-2222-4222-8222-222222222222",
+  "execution_epoch": 2,
+  "application": {
+    "id": "synthetic-app",
+    "version": "1.0-test",
+    "adapter_id": "synthetic-adapter",
+    "adapter_version": "0.1-test"
+  },
+  "course": {
+    "id": "synthetic-course",
+    "version": "0.1-test",
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "passport": {
+    "schema_version": "0.3",
+    "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+  },
+  "lesson_id": "lesson-1",
+  "step_id": "step-1",
+  "status": "resolved",
+  "cause": {
+    "code": "RESULT_MISMATCH",
+    "summary": "Синтетическое расхождение учебного состояния; реальная диагностика не выполнялась."
+  },
+  "actions": [
+    {
+      "action_id": "rescue-action-1",
+      "kind": "inspection",
+      "target_object_id": "synthetic-object-1",
+      "summary": "Синтетическое описание read-only осмотра, не действие на ПК.",
+      "outcome": "unknown",
+      "evidence": "unknown"
+    }
+  ],
+  "result": {
+    "outcome": "unknown",
+    "evidence": "unknown",
+    "coverage": "partial",
+    "observations": [
+      {
+        "criterion_id": "training_state_matches",
+        "kind": "boolean",
+        "value": null,
+        "availability": "unknown"
+      }
+    ]
+  },
+  "recommended_resume": {
+    "lesson_id": "lesson-1",
+    "step_id": "step-1",
+    "checkpoint_id": "checkpoint-1",
+    "mode": "recheck_only"
+  },
+  "improvement_proposals": [
+    {
+      "proposal_id": "proposal-1",
+      "component": "adapter",
+      "problem": "Недостаточное покрытие критериев проверки.",
+      "recommendation": "Разработчику проверить поддержку дополнительного безопасного критерия.",
+      "evidence_event_ids": [
+        "00000000-0000-4000-8000-000000000005"
+      ]
+    }
+  ]
+}
