@@ -4,7 +4,11 @@
 **OFFLINE ONLY / BLOCKED_REAL_PASSPORT. Этот документ не разрешает живой запуск.**
 
 Подготовленный следующий узкий gate: [CALCULATOR_METADATA_PREFLIGHT.md](CALCULATOR_METADATA_PREFLIGHT.md).
-Новая metadata-only команда ещё не испытана на ПК и не разрешает capture автоматически.
+Metadata-only команда прошла отдельное испытание PR27 и не разрешает capture автоматически.
+
+Последующее развитие: [CALCULATOR_HOSTED_SCANNER.md](CALCULATOR_HOSTED_SCANNER.md).
+PR27 metadata-only gate уже дал METADATA_READY; hosted UIA принадлежность пока не
+испытана. Новый документ содержит актуальный ограниченный порядок после review.
 
 ## Что найдено в проекте
 
