@@ -26,13 +26,18 @@ def stop_owned(process):
         fail('OWN_WORKER_CLEANUP_FAILED')
 
 
-def run_capture(expected_exe, context, hwnd=None, timeout=12, popen=subprocess.Popen, context_request=None):
+def run_capture(expected_exe, context, hwnd=None, timeout=12, popen=subprocess.Popen, context_request=None, metadata_only=False):
     if sys.version_info[:3] != (3, 14, 10):
         fail('EXISTING_PYTHON_31410_REQUIRED')
     module = 'object_repository.context_worker' if context_request is not None else 'object_repository.worker'
     command = [sys.executable, '-E', '-s', '-B', '-m', module,
                '--approved-readonly', '--confirm-empty-document', '--expected-exe', str(expected_exe),
                '--context', context]
+    if metadata_only:
+        if context_request is not None or hwnd is not None:
+            fail('METADATA_FAILED')
+        command = [sys.executable, '-E', '-s', '-B', '-m', 'object_repository.worker',
+                   '--metadata-only', '--approved-native-metadata']
     if hwnd is not None:
         command.extend(('--hwnd', str(hwnd)))
     if context_request is not None:
@@ -56,6 +61,14 @@ def run_capture(expected_exe, context, hwnd=None, timeout=12, popen=subprocess.P
                     creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
     try:
         raw, diagnostic = process.communicate(timeout=timeout)
+        if metadata_only:
+            if process.returncode != 0:
+                from calculator_tutor.windows import METADATA_CODES
+                code=diagnostic.decode('ascii',errors='ignore').strip()
+                fail(code if code in METADATA_CODES else 'METADATA_FAILED')
+            if len(raw)>8192: fail('METADATA_LIMIT')
+            from calculator_tutor.windows import validate_calculator_metadata
+            return validate_calculator_metadata(loads(raw))
         if process.returncode != 0:
             match = re.fullmatch(rb'CAPTURE_FAILED:([A-Z_]{1,64}):([a-z_0-9]{1,24}):([0-2])\r?\n', diagnostic[:256])
             if match:
