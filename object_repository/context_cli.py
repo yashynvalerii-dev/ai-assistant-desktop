@@ -42,6 +42,11 @@ def main(argv=None):
     init.add_argument('--out', type=Path, required=True)
     check = sub.add_parser('policy-check')
     check.add_argument('policy', type=Path)
+    calc = sub.add_parser('calculator-session', help='Offline reviewed metadata pinning, no native/UIA calls')
+    calc.add_argument('--metadata', type=Path, required=True)
+    calc.add_argument('--reviewed-sha256', required=True)
+    calc.add_argument('--reviewed-calculator-metadata', action='store_true', required=True)
+    calc.add_argument('--out', type=Path, required=True)
     bind = sub.add_parser('bind', help='Pin one manually activated main window; no UIA scan')
     bind.add_argument('--expected-exe', type=Path, required=True)
     bind.add_argument('--out', type=Path, required=True)
@@ -85,7 +90,13 @@ def main(argv=None):
         if args.op != 'owned-list' and args.out.exists():
             parser.error('Output must not exist')
     try:
-        if args.op == 'policy-init':
+        if args.op == 'calculator-session':
+            from .contexts import calculator_session
+            session=calculator_session(args.metadata,args.reviewed_sha256)
+            args.out.parent.mkdir(parents=True,exist_ok=True)
+            with args.out.open('xb') as stream:stream.write(dump(session))
+            print('PRIVATE_SESSION_PINNED_OFFLINE; native revalidation required by each visit')
+        elif args.op == 'policy-init':
             args.out.parent.mkdir(parents=True, exist_ok=True)
             with args.out.open('xb') as stream:
                 stream.write(dump(template()))

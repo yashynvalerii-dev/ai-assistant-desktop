@@ -1,0 +1,15 @@
+{
+  "schemaVersion": "label-policy-1",
+  "contexts": {
+    "main": {
+      "kind": "main",
+      "parent": null,
+      "trigger": null,
+      "returnTo": null,
+      "relationConfirmed": true,
+      "staticContextConfirmed": false,
+      "rootClass": "ApplicationFrameWindow",
+      "nameRules": []
+    }
+  }
+}

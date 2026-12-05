@@ -210,7 +210,7 @@ METADATA_CODES = frozenset({'METADATA_FAILED','METADATA_STOPPED',
     'METADATA_VERSION_UNAVAILABLE','METADATA_AMBIGUOUS','METADATA_API_UNAVAILABLE'})
 
 
-def calculator_metadata(native, stop=lambda: False, clock=time.monotonic):
+def calculator_metadata(native, stop=lambda: False, clock=time.monotonic, expected_root=None):
     """One foreground root + bounded child HWND metadata, no UIA or text APIs."""
     deadline = clock() + 2.0
     def check():
@@ -259,7 +259,7 @@ def calculator_metadata(native, stop=lambda: False, clock=time.monotonic):
                 'family':family,'packageVersion':match[1],'fileVersion':version,
                 'children':sorted((c['hwnd'],c['pid'],c['root']) for c in children),'hosted':hosted}
     check()
-    root = native.foreground()
+    root = native.foreground() if expected_root is None else expected_root
     if type(root) is not int or root<=0: raise ValueError('METADATA_WINDOW_UNAVAILABLE')
     before = sample(root)
     after = sample(root)

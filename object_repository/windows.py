@@ -61,6 +61,9 @@ class Provider:
         self.uia, self.binding = uia, binding
 
     def check_owner(self, control):
+        from .contexts import HostedCalculatorBinding
+        if type(self.binding) is HostedCalculatorBinding:
+            return self.binding.check_uia_owner(control)
         if control.ProcessId != self.binding.initial[0]:
             fail('FOREIGN_UIA_PROCESS')
         h = control.NativeWindowHandle
