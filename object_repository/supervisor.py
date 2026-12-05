@@ -26,7 +26,7 @@ def stop_owned(process):
         fail('OWN_WORKER_CLEANUP_FAILED')
 
 
-def run_capture(expected_exe, context, hwnd=None, timeout=12, popen=subprocess.Popen, context_request=None, metadata_only=False):
+def run_capture(expected_exe, context, hwnd=None, timeout=12, popen=subprocess.Popen, context_request=None, metadata_only=False, result_request=None):
     if sys.version_info[:3] != (3, 14, 10):
         fail('EXISTING_PYTHON_31410_REQUIRED')
     module = 'object_repository.context_worker' if context_request is not None else 'object_repository.worker'
@@ -38,6 +38,11 @@ def run_capture(expected_exe, context, hwnd=None, timeout=12, popen=subprocess.P
             fail('METADATA_FAILED')
         command = [sys.executable, '-E', '-s', '-B', '-m', 'object_repository.worker',
                    '--metadata-only', '--approved-native-metadata']
+    if result_request is not None:
+        if metadata_only or context_request is not None or hwnd is not None or set(result_request)!={'source','session'}:
+            fail('RESULT_READ_NOT_AUTHORIZED')
+        command=[sys.executable,'-E','-s','-B','-m','calculator_tutor.worker','--approved-result-probe',
+                 '--real-source',str(result_request['source']),'--runtime-session',str(result_request['session'])]
     if hwnd is not None:
         command.extend(('--hwnd', str(hwnd)))
     if context_request is not None:
@@ -61,6 +66,21 @@ def run_capture(expected_exe, context, hwnd=None, timeout=12, popen=subprocess.P
                     creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
     try:
         raw, diagnostic = process.communicate(timeout=timeout)
+        if result_request is not None:
+            if process.returncode!=0:
+                from calculator_tutor.real_passport import PROBE_ERRORS
+                code=diagnostic.decode('ascii',errors='ignore').strip()
+                fail(code if code in PROBE_ERRORS else 'RESULT_READ_FAILED')
+            if len(raw)>8192:fail('RESULT_READ_FAILED')
+            value=loads(raw)
+            if (type(value) is not dict or set(value)!={'code','verificationStatus','reason','nameReadCount','liveExecutionAuthorized','privateName'}
+                    or value['code']!='RESULT_PROPERTY_OBSERVED' or value['verificationStatus']!='UNKNOWN'
+                    or value['reason']!='DISPLAY_SEMANTICS_AND_LOCALE_NOT_REVIEWED'
+                    or type(value['nameReadCount']) is not int or value['nameReadCount']!=1
+                    or value['liveExecutionAuthorized'] is not False
+                    or value['privateName'] is not None and (type(value['privateName']) is not str or len(value['privateName'])>160)):
+                fail('RESULT_READ_FAILED')
+            return value
         if metadata_only:
             if process.returncode != 0:
                 from calculator_tutor.windows import METADATA_CODES

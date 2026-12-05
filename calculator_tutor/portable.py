@@ -22,6 +22,7 @@ class LessonPlan:
     data_origin: str
     steps: tuple
     _seal: object = None
+    provenance_sha256: str | None = None
 
     @property
     def validated(self):
@@ -38,7 +39,7 @@ def bounded(value):
         elif type(item) is list: pending.extend((v,depth+1) for v in item)
 
 
-def validate_profile(lesson,passport,policy,visits):
+def validate_profile(lesson,passport,policy,visits,evidence=None):
     bounded([lesson,passport,policy,visits])
     fields={'schemaVersion','application','applicationVersion','language','title','steps',
             'lessonId','lessonVersion','adapterId','dataOrigin','passportSha256','contextPolicySha256','evidenceSha256'}
@@ -47,9 +48,15 @@ def validate_profile(lesson,passport,policy,visits):
     from object_repository.data import LABEL
     for key in ('lessonId','lessonVersion'):
         if type(lesson[key]) is not str or not LABEL.fullmatch(lesson[key]):raise ValueError('INVALID_LESSON_ID')
-    if (lesson['application']!='calculator' or lesson['adapterId']!='calculator-t006'
-            or lesson['dataOrigin']!='synthetic' or passport.get('dataOrigin')!='synthetic'):
+    if lesson['dataOrigin']=='native-reviewed':
+        from .real_passport import ReviewedEvidence
+        if (type(evidence) is not ReviewedEvidence or not evidence.matches(passport,policy,visits)
+                or lesson['application']!='CalculatorApp' or lesson['applicationVersion']!='11.2607.0.0'):
+            raise ValueError('LOCAL_PROVENANCE_REVIEW_REQUIRED')
+    elif (lesson['application']!='calculator' or lesson['dataOrigin']!='synthetic'
+            or passport.get('dataOrigin')!='synthetic'):
         raise ValueError('BLOCKED_REAL_PASSPORT')
+    if lesson['adapterId']!='calculator-t006':raise ValueError('UNSUPPORTED_ADAPTER')
     if (lesson['passportSha256']!=digest(passport) or lesson['contextPolicySha256']!=digest(policy)
             or lesson['evidenceSha256']!=digest(visits)):
         raise ValueError('LESSON_BINDING_MISMATCH')
@@ -87,13 +94,13 @@ def validate_profile(lesson,passport,policy,visits):
                     or item['verification']!={'mode':'typed'}):raise ValueError('INVALID_RESULT_CHECK')
 
 
-def compile_lesson(raw,passport,policy,visits):
+def compile_lesson(raw,passport,policy,visits,*,evidence=None):
     if type(raw) is not bytes or len(raw)>65_536:raise ValueError('LESSON_BYTE_LIMIT')
     lesson=loads(raw)
     if type(lesson) is not dict or lesson.get('schemaVersion')!='0.2':
         raise ValueError('PORTABLE_LESSON_REQUIRED')
     from integrations.lesson_validator.lesson_validator import validate
-    errors,_=validate(lesson,passport,policy=policy,visits=visits)
+    errors,_=validate(lesson,passport,policy=policy,visits=visits,evidence=evidence)
     if errors:raise ValueError('LESSON_VALIDATION_FAILED')
     steps=[]
     for item in lesson['steps']:
@@ -103,4 +110,5 @@ def compile_lesson(raw,passport,policy,visits):
             item['explanation'],item['reset'],tuple(item['before']) if item['before'] is not None else None,
             tuple(item['after']),item['id'],item['target'],item['page'],result))
     return LessonPlan(lesson['lessonId'],lesson['lessonVersion'],lesson['application'],lesson['applicationVersion'],
-                      digest(passport),digest(lesson),lesson['dataOrigin'],tuple(steps),SEAL)
+                      digest(passport),digest(lesson),lesson['dataOrigin'],tuple(steps),SEAL,
+                      evidence.provenance_sha256 if lesson['dataOrigin']=='native-reviewed' else None)

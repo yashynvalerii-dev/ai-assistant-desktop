@@ -73,6 +73,10 @@ class Journal:
                 application_version=plan.application_version,
                 index=session.index, step_id=session.step.step_id, phase=session.phase,
                 verification_status=session.verification_status.value, auto_resume=False)
+            if plan.data_origin=='native-reviewed':
+                event['data_origin']=plan.data_origin
+                for value in (event,event['state']):
+                    value.update(execution_scope='offline-rehearsal',provenance_sha256=plan.provenance_sha256)
         pending = deque(self.events, maxlen=160)
         pending.append(event)
         data = ''.join(json.dumps(e, ensure_ascii=True) + '\n' for e in pending).encode('utf-8')
@@ -155,6 +159,12 @@ class Journal:
                 state_fields = {'sequence','session_id','lesson_id','lesson_version','lesson_sha256',
                     'passport_sha256','application','application_version','index','step_id','phase',
                     'verification_status','auto_resume'}
+                if plan.data_origin=='native-reviewed':
+                    fields|={'execution_scope','provenance_sha256'}
+                    state_fields|={'execution_scope','provenance_sha256'}
+                    if any(v.get('execution_scope')!='offline-rehearsal' or v.get('provenance_sha256')!=plan.provenance_sha256
+                           for v in (event,event.get('state',{}))):raise ValueError()
+                    if event.get('verification_status')!='UNKNOWN' or event.get('state',{}).get('verification_status')!='UNKNOWN':raise ValueError()
                 phases = {'unbound','restore','ready','showing','demonstrated','practice','complete','stopped'}
                 if type(event) is not dict or set(event)!=fields:
                     raise ValueError()
@@ -165,7 +175,7 @@ class Journal:
                     raise ValueError()
                 if (type(event['session_id']) is not str or not re.fullmatch('[a-f0-9]{32}',event['session_id'])
                         or event['phase'] not in phases or state['phase']!=event['phase']
-                        or event['data_origin']!='synthetic' or plan.data_origin!='synthetic'
+                        or event['data_origin']!=plan.data_origin or plan.data_origin not in ('synthetic','native-reviewed')
                         or event['op'] not in {'bind','ready','show','repeat','practice','check','next','stop','manual_confirmation'}
                         or event['result'] not in {'ok','self_reported','stopped','cancel_failed','blocked_before_input','blocked_or_unknown'}
                         or event['confidence'] not in {'verified','self_reported','unknown'}
@@ -219,7 +229,10 @@ class Executor:
         from .portable import LessonPlan
         if type(plan) is not LessonPlan or not plan.validated:
             raise ValueError('VALIDATED_LESSON_REQUIRED')
-        if self.simulation is not True or plan.data_origin != 'synthetic':
+        if plan.data_origin=='native-reviewed':
+            if self.simulation is not True or not plan.provenance_sha256 or self.allow_input:
+                raise ValueError('NATIVE_EXECUTION_GATE_CLOSED')
+        elif self.simulation is not True or plan.data_origin!='synthetic':
             raise ValueError('BLOCKED_REAL_PASSPORT')
         if self.plan is not None and self.plan is not plan:
             raise ValueError('LESSON_REBIND_FORBIDDEN')
@@ -232,6 +245,11 @@ class Executor:
     def check_result(self, step):
         self.require_step(step)
         self.require_running()
+        if self.plan is not None and self.plan.data_origin=='native-reviewed':
+            # A structural passport is not approval of dynamic display semantics.
+            self.target.guard()
+            self.require_running()
+            return VerificationStatus.UNKNOWN
         check = step.result_check
         if check is None or check.kind == 'manual_confirmation':
             return VerificationStatus.UNKNOWN
