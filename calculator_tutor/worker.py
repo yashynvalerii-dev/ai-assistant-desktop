@@ -82,14 +82,33 @@ def serve(engine, source, destination):
 
 def main(argv=None):
     parser = argparse.ArgumentParser()
-    parser.add_argument('--approved-gui', action='store_true', required=True)
+    parser.add_argument('--approved-gui', action='store_true')
+    parser.add_argument('--approved-result-probe', action='store_true')
+    parser.add_argument('--real-source',type=Path)
+    parser.add_argument('--runtime-session',type=Path)
     parser.add_argument('--approved-demo-input', action='store_true')
-    parser.add_argument('--calculator-package-root', type=Path, required=True)
-    parser.add_argument('--journal', type=Path, required=True)
+    parser.add_argument('--calculator-package-root', type=Path)
+    parser.add_argument('--journal', type=Path)
     parser.add_argument('--start-step', type=int, choices=range(1,6), default=1)
     args = parser.parse_args(argv)
     if sys.version_info[:3] != (3, 14, 10):
         raise ValueError('PYTHON_31410_REQUIRED')
+    if args.approved_result_probe:
+        if args.approved_gui or args.approved_demo_input or args.real_source is None or args.runtime_session is None:
+            raise ValueError('RESULT_READ_NOT_AUTHORIZED')
+        from .real_passport import load_reviewed,probe_display,PROBE_ERRORS
+        from object_repository.data import read_json,dump
+        try:
+            evidence=load_reviewed(args.real_source,reviewed=True)
+            result=probe_display(evidence,read_json(args.runtime_session),approved_read=True)
+            sys.stdout.buffer.write(dump(result))
+            return 0
+        except Exception as error:
+            code=str(error) if str(error) in PROBE_ERRORS else 'RESULT_READ_FAILED'
+            sys.stderr.write(code+'\n')
+            return 2
+    if not args.approved_gui or args.calculator_package_root is None or args.journal is None:
+        parser.error('Separate GUI permission, package and journal required')
     from library_highlight.adapter import load_flash_backend, load_uia_backend_for_worker
     from .windows import WindowsTarget
     stop = threading.Event()

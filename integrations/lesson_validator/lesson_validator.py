@@ -110,13 +110,13 @@ def _or03_projection(lesson,passport,policy,visits):
     return legacy,projected
 
 
-def validate(lesson,passport,*,policy=None,visits=None):
+def validate(lesson,passport,*,policy=None,visits=None,evidence=None):
     """Existing Kit API, additive OR0.3 support with explicit evidence bundle."""
     try:
         from calculator_tutor.portable import bounded,validate_profile
         bounded([lesson,passport,policy,visits])
         if passport.get('schemaVersion')=='0.3':
-            if lesson.get('schemaVersion')=='0.2':validate_profile(lesson,passport,policy,visits)
+            if lesson.get('schemaVersion')=='0.2':validate_profile(lesson,passport,policy,visits,evidence)
             elif lesson.get('schemaVersion')!='0.1':raise ValueError('UNSUPPORTED_LESSON')
             projected_lesson,projected_passport=_or03_projection(lesson,passport,policy,visits)
             errors,warnings=_validate_legacy(projected_lesson,projected_passport)

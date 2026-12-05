@@ -1,0 +1,150 @@
+{
+  "adapterId": "calculator-t006",
+  "application": "CalculatorApp",
+  "applicationVersion": "11.2607.0.0",
+  "contextPolicySha256": "556c949af1745ea9a6f0619dcb3bae0738a64010c8512d2c6273f19d9c56d069",
+  "dataOrigin": "native-reviewed",
+  "evidenceSha256": "8cf8df3d160a5ad77b036a11ad53c4e4ffd377639e2510be59d09dc8494b7d25",
+  "language": "ru",
+  "lessonId": "calculator-addition-9-5",
+  "lessonVersion": "2",
+  "passportSha256": "7cc33412a410151e66705939374052319d569c5cfe6b04efa7c24f6d8e026bdd",
+  "schemaVersion": "0.2",
+  "steps": [
+    {
+      "after": [
+        "0",
+        ""
+      ],
+      "before": null,
+      "demonstration": {
+        "action": "highlight_then_click",
+        "durationMs": 3500
+      },
+      "explanation": "C начинает новое вычисление. Учитель один раз нажмёт C.",
+      "id": "step-1",
+      "label": "C — подготовка",
+      "page": "main",
+      "practice": "Восстановите состояние вручную и самостоятельно повторите действие.",
+      "reset": "Выберите обычный режим. Будем начинать новое вычисление.",
+      "result_check": {
+        "type": "manual_confirmation"
+      },
+      "target": "sem1-31aaadaf154f1d392e8b6de19f0d74ecea56fc0569077885862d80dadb3da8c9",
+      "verification": {
+        "mode": "manual"
+      }
+    },
+    {
+      "after": [
+        "9",
+        ""
+      ],
+      "before": [
+        "0",
+        ""
+      ],
+      "demonstration": {
+        "action": "highlight_then_click",
+        "durationMs": 3500
+      },
+      "explanation": "Вводим первое слагаемое: один раз нажимаем 9.",
+      "id": "step-2",
+      "label": "9 — первое число",
+      "page": "main",
+      "practice": "Восстановите состояние вручную и самостоятельно повторите действие.",
+      "reset": "Нажмите вручную: C.",
+      "result_check": {
+        "type": "manual_confirmation"
+      },
+      "target": "sem1-57dff4595e8d19cbf5a8a6442c9756a5e3e1d0fdfc45127bc3c43781f3587b79",
+      "verification": {
+        "mode": "manual"
+      }
+    },
+    {
+      "after": [
+        "9",
+        "9+"
+      ],
+      "before": [
+        "9",
+        ""
+      ],
+      "demonstration": {
+        "action": "highlight_then_click",
+        "durationMs": 3500
+      },
+      "explanation": "Выбираем сложение: один раз нажимаем +.",
+      "id": "step-3",
+      "label": "+ — сложение",
+      "page": "main",
+      "practice": "Восстановите состояние вручную и самостоятельно повторите действие.",
+      "reset": "Нажмите вручную: C → 9.",
+      "result_check": {
+        "type": "manual_confirmation"
+      },
+      "target": "sem1-17d3cd5588461684b9d10288c156ed721f6819530ae0e8ddf5df224e087601e0",
+      "verification": {
+        "mode": "manual"
+      }
+    },
+    {
+      "after": [
+        "5",
+        "9+"
+      ],
+      "before": [
+        "9",
+        "9+"
+      ],
+      "demonstration": {
+        "action": "highlight_then_click",
+        "durationMs": 3500
+      },
+      "explanation": "Вводим второе слагаемое: один раз нажимаем 5.",
+      "id": "step-4",
+      "label": "5 — второе число",
+      "page": "main",
+      "practice": "Восстановите состояние вручную и самостоятельно повторите действие.",
+      "reset": "Нажмите вручную: C → 9 → +.",
+      "result_check": {
+        "type": "manual_confirmation"
+      },
+      "target": "sem1-7c5d9346b4d7df215ea7e66d5d4b91e8d70a068b228e7b4b40744e4657ac8f15",
+      "verification": {
+        "mode": "manual"
+      }
+    },
+    {
+      "after": [
+        "14",
+        "9+5="
+      ],
+      "before": [
+        "5",
+        "9+"
+      ],
+      "demonstration": {
+        "action": "highlight_then_click",
+        "durationMs": 3500
+      },
+      "explanation": "Один раз нажимаем =. Ожидаем 14.",
+      "id": "step-5",
+      "label": "= — результат",
+      "page": "main",
+      "practice": "Восстановите состояние вручную и самостоятельно повторите действие.",
+      "reset": "Нажмите вручную: C → 9 → + → 5.",
+      "result_check": {
+        "expected": "14",
+        "target": "sem1-afab070e9001bcd6fb217330897b14cf2cfe365b7f3c025a8c26b2d346797034",
+        "type": "calculator_display_equals"
+      },
+      "target": "sem1-0a8500e282999ba015fc06901516ae3bc5fee515a4ab493e4d9e073336d38dd4",
+      "verification": {
+        "mode": "typed"
+      }
+    }
+  ],
+  "title": "9 + 5 = 14"
+}
