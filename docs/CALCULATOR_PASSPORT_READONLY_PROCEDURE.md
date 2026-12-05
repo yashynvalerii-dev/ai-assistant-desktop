@@ -3,6 +3,9 @@
 2026-12-05. Подготовка по PR25 review6198306682 и Issue13 comment7427084164.
 **OFFLINE ONLY / BLOCKED_REAL_PASSPORT. Этот документ не разрешает живой запуск.**
 
+Подготовленный следующий узкий gate: [CALCULATOR_METADATA_PREFLIGHT.md](CALCULATOR_METADATA_PREFLIGHT.md).
+Новая metadata-only команда ещё не испытана на ПК и не разрешает capture автоматически.
+
 ## Что найдено в проекте
 
 Поиск ограничен рабочими копиями проекта: имена файлов passport/visit, проектные

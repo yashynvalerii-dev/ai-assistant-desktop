@@ -12,6 +12,11 @@ from .export import export_capture, nodes, preview, validate_capture, verify_exp
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest='operation', required=True)
+    meta = sub.add_parser('calculator-metadata', help='One separately approved native-only foreground inspection; no UIA')
+    meta.add_argument('--approved-native-metadata', action='store_true')
+    meta.add_argument('--confirm-empty-calculator', action='store_true')
+    meta.add_argument('--delay', type=int, choices=range(11), default=10)
+    meta.add_argument('--out', type=Path, required=True)
     cap = sub.add_parser('capture', help='Two read-only bounded snapshots; separate owner permission required')
     cap.add_argument('--approved-readonly', action='store_true')
     cap.add_argument('--confirm-empty-document', action='store_true')
@@ -38,6 +43,33 @@ def main(argv=None):
     verify = sub.add_parser('verify', help='Offline integrity check, no execution/import of lessons')
     verify.add_argument('directory', type=Path)
     args = parser.parse_args(argv)
+    if args.operation=='calculator-metadata':
+        if (not args.approved_native_metadata or not args.confirm_empty_calculator
+                or sys.version_info[:3]!=(3,14,10) or args.out.exists()):
+            parser.error('Separate native metadata approval, empty Calculator, new output and Python3.14.10 required')
+        # Reserve a fresh private destination before any real inspection.
+        try:
+            args.out.mkdir(parents=True,exist_ok=False)
+            print(f'Wait {args.delay}s: manually activate the empty Calculator; Ctrl+C stops.',flush=True)
+            time.sleep(args.delay)
+            from .supervisor import run_capture
+            value=run_capture(None,'main',metadata_only=True)
+            (args.out/'metadata.private.json').write_bytes(dump(value))
+            summary={k:v for k,v in value.items() if k!='private'}
+            (args.out/'REPORT.json').write_bytes(dump(summary))
+            print('METADATA_READY; captureAuthorized=false; localeSource=unknown_without_UIA')
+            return 0
+        except KeyboardInterrupt:
+            code='METADATA_STOPPED'
+        except Exception as error:
+            from calculator_tutor.windows import METADATA_CODES
+            code=str(error) if str(error) in METADATA_CODES else 'METADATA_FAILED'
+        try:
+            (args.out/'REPORT.json').write_bytes(dump({'code':code,'captureAuthorized':False}))
+        except OSError:
+            pass  # A failed destination must not expose filesystem details.
+        print(code,file=sys.stderr)
+        return 2
     if args.operation == 'capture':
         if not args.approved_readonly or not args.confirm_empty_document:
             parser.error('Нужно отдельное разрешение владельца на read-only выбранного пустого учебного окна')
