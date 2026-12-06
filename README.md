@@ -58,5 +58,6 @@
 - [Архитектура](docs/ARCHITECTURE.md)
 - [Этапы и критерии приёмки](docs/ROADMAP.md)
 - [Решения](docs/DECISIONS.md)
+- [Курс на результат — текущий план работ](docs/RESULT_FIRST_PLAN.md)
 - [Безопасность](docs/SAFETY.md)
 - [Локальный учебный стенд T-002](docs/TKINTER_TRAINING_STAND.md) — stdlib-прототип; запуск GUI требует отдельного разрешения.
