@@ -1,0 +1,2 @@
+# Approved library dependency; no optional extras, no server startup.
+windows-mcp==0.9.1
