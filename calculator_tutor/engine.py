@@ -238,6 +238,12 @@ class Executor:
             raise ValueError('LESSON_REBIND_FORBIDDEN')
         self.plan = plan
 
+    def matches(self, state, expected):
+        """Target may narrow comparison (pywinauto: display only, by permission scope)."""
+        if getattr(type(self.target), 'DISPLAY_ONLY_STATE', False) is True:
+            return self.target.state_matches(state, expected)
+        return state == expected
+
     def require_step(self, step):
         if self.plan is not None and not any(step is item for item in self.plan.steps):
             raise ValueError('STEP_NOT_IN_VALIDATED_LESSON')
@@ -290,7 +296,7 @@ class Executor:
         self.require_running()
         if not 0 <= self.clock() - observation.captured <= 0.25:
             raise ValueError('STALE_OBSERVATION')
-        if step.before is not None and observation.state != step.before:
+        if step.before is not None and not self.matches(observation.state, step.before):
             raise RestoreRequired('RESTORE_STATE_MISMATCH')
         self.target.guard()  # Native HWND/identity/foreground/geometry readback.
         return observation
@@ -371,7 +377,7 @@ class Executor:
             for _ in range(10):
                 self.require_running()
                 self.target.guard()
-                if self.target.read_state() == step.after:
+                if self.matches(self.target.read_state(), step.after):
                     return True
                 self.sleep(0.05)
             raise ValueError('POSTCONDITION_NOT_CONFIRMED')
@@ -389,7 +395,7 @@ class Executor:
         self.require_step(step)
         self.require_running()
         value = self.target.read_state()  # No foreground requirement for read-only check.
-        return None if value is None else value == step.after
+        return None if value is None else self.matches(value, step.after)
 
 
 class Engine:

@@ -16,12 +16,45 @@ def allow_child_foreground(pid):
     import ctypes
     function = ctypes.windll.user32.AllowSetForegroundWindow
     function.argtypes, function.restype = [ctypes.c_uint32], ctypes.c_int
-    return bool(function(pid))
+    granted = bool(function(pid))
+    # A venv Scripts\python.exe is a launcher: the real worker is its direct child.
+    for child in _direct_children(pid):
+        granted = bool(function(child)) or granted
+    return granted
+
+
+def _direct_children(pid):
+    import ctypes
+    from ctypes import wintypes
+
+    class Entry(ctypes.Structure):
+        _fields_ = [('dwSize', wintypes.DWORD), ('cntUsage', wintypes.DWORD), ('th32ProcessID', wintypes.DWORD),
+                    ('th32DefaultHeapID', ctypes.c_size_t), ('th32ModuleID', wintypes.DWORD),
+                    ('cntThreads', wintypes.DWORD), ('th32ParentProcessID', wintypes.DWORD),
+                    ('pcPriClassBase', ctypes.c_long), ('dwFlags', wintypes.DWORD), ('szExeFile', ctypes.c_wchar * 260)]
+    k = ctypes.windll.kernel32
+    k.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
+    snap = k.CreateToolhelp32Snapshot(0x2, 0)  # TH32CS_SNAPPROCESS
+    if not snap or snap == wintypes.HANDLE(-1).value:
+        return []
+    found = []
+    try:
+        entry = Entry()
+        entry.dwSize = ctypes.sizeof(Entry)
+        ok = k.Process32FirstW(snap, ctypes.byref(entry))
+        while ok and len(found) < 4:
+            if entry.th32ParentProcessID == pid:
+                found.append(entry.th32ProcessID)
+            ok = k.Process32NextW(snap, ctypes.byref(entry))
+    finally:
+        k.CloseHandle(snap)
+    return found
 
 
 class WorkerClient:
     def __init__(self, worker_python, package_root, journal, allow_input=False,
-                 popen=subprocess.Popen, clock=time.monotonic, foreground_grant=allow_child_foreground, start_step=1):
+                 popen=subprocess.Popen, clock=time.monotonic, foreground_grant=allow_child_foreground, start_step=1,
+                 backend='windows-mcp'):
         if type(start_step) is not int or not 1 <= start_step <= 5:
             raise ValueError('INVALID_START_STEP')
         self.worker_python, self.package_root, self.journal = worker_python, package_root, journal
@@ -36,13 +69,19 @@ class WorkerClient:
         self.foreground_grant = foreground_grant
         self.last_foreground_grant = None
         self.start_step = start_step
+        if backend not in ('windows-mcp', 'pywinauto'):
+            raise ValueError('INVALID_BACKEND')
+        self.backend = backend
 
     def start(self):
         if self.process is not None:
             raise RuntimeError('ALREADY_STARTED')
         command = [str(self.worker_python), '-E', '-s', '-B', '-m', 'calculator_tutor.worker',
-                   '--approved-gui', '--calculator-package-root', str(self.package_root),
-                   '--journal', str(self.journal), '--start-step', str(self.start_step)]
+                   '--approved-gui', '--journal', str(self.journal), '--start-step', str(self.start_step)]
+        if self.package_root is not None:
+            command += ['--calculator-package-root', str(self.package_root)]
+        if self.backend != 'windows-mcp':
+            command += ['--backend', self.backend]
         if self.allow_input:
             command.append('--approved-demo-input')
         env = os.environ.copy()

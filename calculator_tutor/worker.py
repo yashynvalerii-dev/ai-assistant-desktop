@@ -90,7 +90,10 @@ def main(argv=None):
     parser.add_argument('--calculator-package-root', type=Path)
     parser.add_argument('--journal', type=Path)
     parser.add_argument('--start-step', type=int, choices=range(1,6), default=1)
+    parser.add_argument('--backend', choices=('windows-mcp', 'pywinauto'), default='windows-mcp')
     args = parser.parse_args(argv)
+    if args.backend == 'pywinauto':
+        return main_pywinauto(args)
     if sys.version_info[:3] != (3, 14, 10):
         raise ValueError('PYTHON_31410_REQUIRED')
     if args.approved_result_probe:
@@ -129,6 +132,19 @@ def main(argv=None):
         return serve(Engine(executor, Journal(args.journal), args.start_step-1), sys.stdin.buffer.raw, sys.stdout.buffer)
     finally:
         logger.removeHandler(handler)
+
+
+def main_pywinauto(args):
+    """T-009b: pywinauto UIA adapter on Python 3.12; same Engine/Journal/Stop."""
+    if sys.version_info[:2] != (3, 12):
+        raise ValueError('PYTHON_312_REQUIRED')
+    if not args.approved_gui or args.journal is None or args.approved_result_probe:
+        raise ValueError('Separate GUI permission and journal required')
+    from .uia_pywinauto import FrameOverlay, PywinautoTarget
+    stop = threading.Event()
+    target = PywinautoTarget(stop, args.approved_demo_input, args.calculator_package_root)
+    executor = Executor(target, FrameOverlay(), stop, allow_input=args.approved_demo_input)
+    return serve(Engine(executor, Journal(args.journal), args.start_step-1), sys.stdin.buffer.raw, sys.stdout.buffer)
 
 
 if __name__ == '__main__':
